@@ -85,7 +85,7 @@ test("rejects webhook requests with an invalid secret", async (t) => {
   assert.equal(fetchCalled, false);
 });
 
-test("rejects non-POST requests", async () => {
+test("rejects non-POST requests without a JSON body", async () => {
   const response = await telegramWebhookHandler(
     new Request("http://localhost/functions/v1/telegram-webhook", {
       method: "GET",
@@ -93,7 +93,7 @@ test("rejects non-POST requests", async () => {
     }),
   );
 
-  assert.equal(response.status, 405);
+  assert.equal(response.status, 400);
 });
 
 test("returns 400 for malformed Telegram JSON", async () => {

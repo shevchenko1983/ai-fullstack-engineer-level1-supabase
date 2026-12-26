@@ -12,7 +12,7 @@ after(() => {
 });
 const { telegramApiClient } = await import("../supabase/src/adapters/telegram-api-client.ts");
 
-test("setWebhook never logs the webhook secret", async (t) => {
+test("setWebhook sends the full callback without logging the secret", async (t) => {
   let request;
   let loggedText = "";
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -23,9 +23,7 @@ test("setWebhook never logs the webhook secret", async (t) => {
     loggedText += args.join(" ");
   });
 
-  await telegramApiClient.setWebhook(
-    "https://bot.trycloudflare.com/functions/v1/telegram-webhook",
-  );
+  await telegramApiClient.setWebhook("https://bot.trycloudflare.com/functions/v1/telegram-webhook");
 
   assert.equal(request.payload.url, "https://bot.trycloudflare.com/functions/v1/telegram-webhook");
   assert.equal(request.payload.secret_token, "test-secret");
@@ -41,7 +39,7 @@ test("setWebhook rejects non-HTTPS tunnel addresses", async (t) => {
   });
 
   await assert.rejects(
-    telegramApiClient.setWebhook("http://localhost:54321/functions/v1/telegram-webhook"),
+    telegramApiClient.setWebhook("http://localhost:54321"),
     /HTTPS/,
   );
   assert.equal(fetchCalled, false);
