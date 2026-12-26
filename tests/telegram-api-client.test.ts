@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { config } from "../src/config.mjs";
+import { config } from "../supabase/src/config.ts";
 
 const originalBotToken = config.TELEGRAM_BOT_TOKEN;
 const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
@@ -10,7 +10,7 @@ after(() => {
   config.TELEGRAM_BOT_TOKEN = originalBotToken;
   config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
 });
-const { telegramApiClient } = await import("../src/adapters/telegram-api-client.mjs");
+const { telegramApiClient } = await import("../supabase/src/adapters/telegram-api-client.ts");
 
 test("setWebhook never logs the webhook secret", async (t) => {
   let request;
@@ -24,10 +24,10 @@ test("setWebhook never logs the webhook secret", async (t) => {
   });
 
   await telegramApiClient.setWebhook(
-    "https://bot.trycloudflare.com/telegram-webhook/test-secret",
+    "https://bot.trycloudflare.com/functions/v1/telegram-webhook",
   );
 
-  assert.equal(request.payload.url, "https://bot.trycloudflare.com/telegram/webhook");
+  assert.equal(request.payload.url, "https://bot.trycloudflare.com/functions/v1/telegram-webhook");
   assert.equal(request.payload.secret_token, "test-secret");
   assert.doesNotMatch(request.payload.url, /test-secret/);
   assert.doesNotMatch(loggedText, /test-secret/);
@@ -41,7 +41,7 @@ test("setWebhook rejects non-HTTPS tunnel addresses", async (t) => {
   });
 
   await assert.rejects(
-    telegramApiClient.setWebhook("http://localhost:3002", "test-secret"),
+    telegramApiClient.setWebhook("http://localhost:54321/functions/v1/telegram-webhook"),
     /HTTPS/,
   );
   assert.equal(fetchCalled, false);
