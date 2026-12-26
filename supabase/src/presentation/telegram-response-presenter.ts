@@ -1,3 +1,5 @@
+import type { BotOutcome, TelegramResponse } from "../types.ts";
+
 const commandList = [
   "Рад буду помочь, выбери команду:",
   "/start - приветствие",
@@ -9,7 +11,7 @@ const commandList = [
 
 const jokeHint = "Формат: /joke или /joke <категория>\nНапример: /joke programming";
 
-const weatherCondition = (code) => {
+const weatherCondition = (code: number) => {
   if (code === 0) return "ясно";
   if (code === 1 || code === 2) return "малооблачно";
   if (code === 3) return "облачно";
@@ -22,7 +24,7 @@ const weatherCondition = (code) => {
   return "переменная облачность";
 };
 
-const presentConversion = ({ amountText, amount, baseCurrency, quoteCurrency, rate }) => {
+const presentConversion = ({ amountText, amount, baseCurrency, quoteCurrency, rate }: Extract<BotOutcome, { type: "convert.result" }>): TelegramResponse => {
   const convertedAmount = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -38,7 +40,7 @@ const presentConversion = ({ amountText, amount, baseCurrency, quoteCurrency, ra
   };
 };
 
-const presentWeather = ({ weather }) => {
+const presentWeather = ({ weather }: Extract<BotOutcome, { type: "weather.current" }>): TelegramResponse => {
   const location = weather.country
     ? `${weather.city}, ${weather.country}`
     : weather.city;
@@ -50,7 +52,7 @@ const presentWeather = ({ weather }) => {
 };
 
 export const telegramResponsePresenter = {
-  present(result) {
+  present(result: BotOutcome): TelegramResponse {
     switch (result?.type) {
       case "start":
         return {
@@ -130,8 +132,10 @@ export const telegramResponsePresenter = {
           photo: result.photoUrl,
           fallbackText: "⚠️ Не получилось отправить фото, попробуй ещё раз.",
         };
-      default:
-        throw new Error(`Unsupported Telegram response type: ${result?.type}`);
+      default: {
+        const unsupported = result as unknown as { type?: string } | null;
+        throw new Error(`Unsupported Telegram response type: ${unsupported?.type}`);
+      }
     }
   },
 };

@@ -1,13 +1,26 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { config } from "../src/config.mjs";
+import { config } from "../supabase/src/config.ts";
+import telegramWebhook from "../supabase/functions/telegram-webhook/index.ts";
 
 const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
+const originalSupabaseUrl = Deno.env.get("SUPABASE_URL");
+const originalPublishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+const originalSecretKey = Deno.env.get("SUPABASE_SECRET_KEY");
 config.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
+Deno.env.set("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
+Deno.env.set("SUPABASE_SECRET_KEY", "sb_secret_test_key");
 after(() => {
   config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
+  if (originalSupabaseUrl === undefined) Deno.env.delete("SUPABASE_URL");
+  else Deno.env.set("SUPABASE_URL", originalSupabaseUrl);
+  if (originalPublishableKey === undefined) Deno.env.delete("SUPABASE_PUBLISHABLE_KEY");
+  else Deno.env.set("SUPABASE_PUBLISHABLE_KEY", originalPublishableKey);
+  if (originalSecretKey === undefined) Deno.env.delete("SUPABASE_SECRET_KEY");
+  else Deno.env.set("SUPABASE_SECRET_KEY", originalSecretKey);
 });
-const { telegramMessageRouter } = await import("../src/presentation/telegram-message-router.mjs");
+const telegramWebhookHandler = telegramWebhook.fetch;
 
 const makeUpdate = (text) => ({
   update_id: 1,
@@ -17,33 +30,18 @@ const makeUpdate = (text) => ({
   },
 });
 
-const postUpdate = (update, secret = "test-secret") => telegramMessageRouter.request(
-  "/telegram/webhook",
-  {
+const postUpdate = (update, secret = "test-secret") => telegramWebhookHandler(
+  new Request("http://localhost/functions/v1/telegram-webhook", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-telegram-bot-api-secret-token": secret,
     },
     body: JSON.stringify(update),
-  },
+  }),
 );
 
 const telegramSuccess = () => Response.json({ ok: true, result: {} });
-
-test("GET /health returns a healthy response without secrets or external calls", async (t) => {
-  let fetchCalled = false;
-  t.mock.method(globalThis, "fetch", async () => {
-    fetchCalled = true;
-    return telegramSuccess();
-  });
-
-  const response = await telegramMessageRouter.request("/health", { method: "GET" });
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: "ok" });
-  assert.equal(fetchCalled, false);
-});
 
 const captureTelegramMessages = (t, respondToService) => {
   const sentMessages = [];
@@ -84,6 +82,46 @@ test("rejects webhook requests with an invalid secret", async (t) => {
   const response = await postUpdate(makeUpdate("/start"), "wrong-secret");
 
   assert.equal(response.status, 401);
+  assert.equal(fetchCalled, false);
+});
+
+test("rejects non-POST requests", async () => {
+  const response = await telegramWebhookHandler(
+    new Request("http://localhost/functions/v1/telegram-webhook", {
+      method: "GET",
+      headers: { "x-telegram-bot-api-secret-token": "test-secret" },
+    }),
+  );
+
+  assert.equal(response.status, 405);
+});
+
+test("returns 400 for malformed Telegram JSON", async () => {
+  const response = await telegramWebhookHandler(
+    new Request("http://localhost/functions/v1/telegram-webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-telegram-bot-api-secret-token": "test-secret",
+      },
+      body: "{invalid",
+    }),
+  );
+
+  assert.equal(response.status, 400);
+});
+
+test("acknowledges updates without a text message without calling external services", async (t) => {
+  let fetchCalled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalled = true;
+    return telegramSuccess();
+  });
+
+  const response = await postUpdate({ update_id: 2, message: { chat: { id: 42 } } });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
   assert.equal(fetchCalled, false);
 });
 

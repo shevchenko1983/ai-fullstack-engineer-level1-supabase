@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getJokeUseCase } from "../src/application/get-joke-use-case.mjs";
+import { getJokeUseCase } from "../supabase/src/application/get-joke-use-case.ts";
 
 test("getJokeUseCase returns a structured outcome without sending a Telegram message", async (t) => {
   const requests = [];

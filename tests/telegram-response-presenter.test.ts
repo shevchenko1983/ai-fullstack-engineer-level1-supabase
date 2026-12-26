@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { telegramResponsePresenter } from "../src/presentation/telegram-response-presenter.mjs";
+import { telegramResponsePresenter } from "../supabase/src/presentation/telegram-response-presenter.ts";
 
 test("presents a joke outcome as a Telegram text message", () => {
   assert.deepEqual(
