@@ -1,7 +1,10 @@
-import { frankfurterApiClient } from "../adapters/frankfurter-api-client.mjs";
+import { frankfurterApiClient } from "../adapters/frankfurter-api-client.ts";
+import type { BotOutcome } from "../types.ts";
+
+type ConversionResult = Extract<BotOutcome, { type: "convert.result" }>;
 
 export const convertCurrencyUseCase = {
-  async execute(input = "") {
+  async execute(input = ""): Promise<BotOutcome> {
     const parts = input.trim().split(/\s+/);
     const amountText = parts[0] ?? "";
     const amount = Number(amountText.replace(",", "."));
@@ -12,7 +15,6 @@ export const convertCurrencyUseCase = {
       Number.isFinite(amount) &&
       amount > 0 &&
       amount <= 1_000_000_000_000;
-
     const validCurrencies =
       /^[A-Z]{3}$/.test(baseCurrency) &&
       /^[A-Z]{3}$/.test(quoteCurrency) &&
@@ -23,12 +25,10 @@ export const convertCurrencyUseCase = {
     }
 
     try {
-      const rate =
-        baseCurrency === quoteCurrency
-          ? 1
-          : await frankfurterApiClient.getRate(baseCurrency, quoteCurrency);
-
-      return {
+      const rate = baseCurrency === quoteCurrency
+        ? 1
+        : await frankfurterApiClient.getRate(baseCurrency, quoteCurrency);
+      const result: ConversionResult = {
         type: "convert.result",
         amountText,
         amount,
@@ -36,13 +36,11 @@ export const convertCurrencyUseCase = {
         quoteCurrency,
         rate,
       };
+      return result;
     } catch (error) {
-      return {
-        type:
-          error.message === "CURRENCY_NOT_FOUND"
-            ? "convert.currency-not-found"
-            : "convert.service-unavailable",
-      };
+      return error instanceof Error && error.message === "CURRENCY_NOT_FOUND"
+        ? { type: "convert.currency-not-found" }
+        : { type: "convert.service-unavailable" };
     }
   },
 };
