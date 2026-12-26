@@ -21,9 +21,9 @@
 ## Telegram и безопасность
 
 - `telegram-webhook` проверяет заголовок `x-telegram-bot-api-secret-token` против `TELEGRAM_WEBHOOK_SECRET`; запросы без верного секрета должны завершаться `401` до внешних вызовов.
-- `set-webhook` публично доступен, но не принимает callback URL из запроса: он всегда использует `TELEGRAM_WEBHOOK_URL` из окружения. Повторные вызовы могут повторно отправить ту же регистрацию в Telegram.
-- Оба Edge Function endpoint используют `verify_jwt = false`; `telegram-webhook` проверяет Telegram secret header, а `set-webhook` регистрирует только настроенный callback и не принимает URL из запроса.
-- `TELEGRAM_WEBHOOK_URL` — полный HTTPS URL `/functions/v1/telegram-webhook`; отбрасывай не-HTTPS или неверный путь до вызова Telegram API.
+- `set-webhook` публично доступен, но не принимает callback URL из запроса: он строит callback из `PUBLIC_URL`, добавляя `/functions/v1/telegram-webhook`. Повторные вызовы могут повторно отправить ту же регистрацию в Telegram.
+- Оба Edge Function endpoint используют `verify_jwt = false`; `telegram-webhook` проверяет Telegram secret header, а `set-webhook` регистрирует callback, построенный из `PUBLIC_URL`.
+- `PUBLIC_URL` должен быть HTTPS origin без пути, query или fragment; до вызова Telegram API проверь его формат.
 - Секреты находятся только в локальном `.env.local` или Supabase secrets, а не в `.env.example`, коде, логах или Git. Не читай и не раскрывай значения env-файлов.
 - `set-webhook` безопасен для повторного вызова: не создаёт локальное состояние и повторно отправляет ту же конфигурацию Telegram.
 
@@ -32,5 +32,5 @@
 - Для проверки используй прямые команды Deno: `deno test --no-check --allow-env --allow-net tests` и `deno check supabase/functions/telegram-webhook/index.ts supabase/functions/set-webhook/index.ts`.
 - В тестах используй `node:test`/`node:assert/strict` compatibility API под Deno test runner; test runner запускается с `--no-check`, поэтому типы Edge Function modules проверяются отдельно через `deno check`.
 - Проверяй сеть через `t.mock.method(globalThis, "fetch", ...)`; тесты не обращаются к настоящим сервисам.
-- Никакой Hono-сервер, Node entrypoint, npm scripts, `PORT`, `PUBLIC_URL` или `/health` endpoint больше не являются частью runtime.
+- Никакой Hono-сервер, Node entrypoint, npm scripts, `PORT` или `/health` endpoint больше не являются частью runtime. `PUBLIC_URL` используется только как публичная база callback URL.
 - Обновляй документацию и `.puml` только при изменении фактической архитектуры; `.puml` — источник диаграмм, устаревшие SVG не считаются актуальными.

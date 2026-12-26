@@ -5,7 +5,7 @@ Stateless Telegram-бот на TypeScript/Deno. Telegram webhook обрабат�
 ## Быстрый старт
 
 1. Установи Deno 2, Supabase CLI, Docker и `cloudflared`.
-2. Скопируй `.env.example` в `.env.local` и заполни три Telegram-секрета/токена. После запуска Cloudflare Tunnel добавь `TELEGRAM_WEBHOOK_URL` как полный callback URL `https://<host>/functions/v1/telegram-webhook`.
+2. Скопируй `supabase/functions/.env.example` в `supabase/functions/.env` и заполни секреты. `PUBLIC_URL` — базовый HTTPS URL окружения; код добавит к нему путь `/functions/v1/telegram-webhook`.
 3. Запусти `deno task dev:up`, затем `deno task dev:fn`.
 4. В отдельном терминале запусти `deno task dev:tunnel`, а после обновления `PUBLIC_URL` выполни `deno task dev:webhook`.
 
