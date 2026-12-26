@@ -18,7 +18,7 @@
 - `set-webhook` is idempotent and rejects a missing, invalid, or non-HTTPS webhook URL before making a Telegram request.
 - `deno.json` tasks each have a `description`; requested tasks: start/stop Supabase, open Cloudflare tunnel, register webhook, and serve functions with hot reload.
 - Remote Supabase URL: `https://whemrtubapyowajograx.supabase.co`. Do not deploy or register a live Telegram webhook as part of this migration.
-- Do not add a database, Supabase Auth client, Storage, Realtime, or third-party runtime dependency.
+- Do not add an application database client, Supabase Auth client, Storage, Realtime, or third-party runtime dependency; CLI-required local PostgreSQL is infrastructure only and receives no bot data.
 - Remove Hono and Node server startup from the bot; use Deno-compatible TypeScript imports and runtime APIs.
 - Local Supabase startup must exclude/disable unused services based on the installed Supabase CLI's supported options; do not assume `supabase start` is database-free.
 - The current project files are untracked, so there is no Git rollback point. Before implementation, preserve a baseline without overwriting user files; keep all old `.mjs` modules until the Deno tests and local Edge Functions pass. Do not use `git reset` as rollback.

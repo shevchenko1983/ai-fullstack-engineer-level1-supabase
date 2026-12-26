@@ -3,36 +3,41 @@ left to right direction
 skinparam shadowing false
 skinparam componentStyle rectangle
 
-title Deployment · Local development
+title Deployment · Local Supabase development
 
 actor "Пользователь Telegram" as user
-actor "Локальная проверка здоровья" as healthMonitor
 node "Telegram platform" as telegram {
   component "Telegram Bot API" as telegramApi
 }
 cloud "HTTPS tunnel\nCloudflare Quick Tunnel" as tunnel
 node "Developer workstation" as workstation {
-  node "Node.js process\nindex.mjs" as app {
-    component "Hono webhook server\nPORT (default 3002)" as server
-    component "Use cases + presenter" as application
-    component "External API adapters" as adapters
-    component "Configuration\nPORT, PUBLIC_URL, TELEGRAM_BOT_TOKEN,\nTELEGRAM_WEBHOOK_SECRET" as config
+  node "Supabase local stack" as supabase {
+    component "Kong API gateway\n127.0.0.1:54321" as gateway
+    component "Supabase Edge Runtime\nDeno 2 · hot reload" as edgeRuntime
+    component "telegram-webhook" as webhook
+    component "set-webhook" as setup
+    component "Shared use cases, presenter\nand external API adapters" as app
   }
+  component "Deno tasks\nstart / stop / serve / register" as tasks
+  component "Configuration\nTELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,\nTELEGRAM_SETUP_SECRET, TELEGRAM_WEBHOOK_URL" as config
 }
 cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
 
+tasks --> supabase : Start/stop/serve
 user --> telegramApi : Commands
 telegramApi --> tunnel : HTTPS webhook
- tunnel --> server : POST /telegram/webhook
-server --> telegramApi : setWebhook / sendMessage / sendPhoto
-server --> application : Route command; present result
-application --> adapters : Request external data
-adapters --> externalApis : HTTPS API requests
-config --> app : Read config; secret_token sent by app
-healthMonitor --> server : GET /health
+ tunnel --> gateway : POST /functions/v1/telegram-webhook
+gateway --> webhook : Route request
+webhook --> app : Validate and process update
+app --> telegramApi : sendMessage / sendPhoto
+app --> externalApis : HTTPS API requests
+setup --> telegramApi : setWebhook(TELEGRAM_WEBHOOK_URL)
+config --> webhook : Telegram secret
+config --> setup : Setup secret + HTTPS callback
 
-note bottom of app
-Startup validates required configuration before listening.
-No database or persistent application state.
+note right of supabase
+The CLI keeps PostgreSQL as local infrastructure because it cannot be excluded
+from `supabase start`; the bot has no database client, migrations, seeds or persisted state.
+Auth, Realtime, Storage, Studio, SMTP and Analytics are disabled/excluded.
 end note
 @enduml

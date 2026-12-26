@@ -2,7 +2,7 @@
 
 ## Назначение и запуск
 
-Сценарий `convertCurrencyUseCase` обрабатывает команду `/convert` и возвращает структурированный результат конвертации или ошибки. Маршрутизатор вызывает `execute(argumentsText)`; реализация находится в `src/application/convert-currency-use-case.mjs`. Presenter формирует текст, а маршрутизатор отправляет ответ через Telegram-адаптер.
+Сценарий `convertCurrencyUseCase` обрабатывает команду `/convert` и возвращает структурированный результат конвертации или ошибки. Маршрутизатор вызывает `execute(argumentsText)`; реализация находится в `supabase/src/application/convert-currency-use-case.ts`. Presenter формирует текст, а маршрутизатор отправляет ответ через Telegram-адаптер.
 
 ## Вход и проверка
 

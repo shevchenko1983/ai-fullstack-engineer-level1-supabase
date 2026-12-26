@@ -2,7 +2,7 @@
 
 ## Назначение и запуск
 
-Сценарий `startUseCase` обрабатывает `/start` и возвращает структурированный результат `{ type: "start" }`. Маршрутизатор вызывает `execute()`; реализация находится в `src/application/start-use-case.mjs`.
+Сценарий `startUseCase` обрабатывает `/start` и возвращает структурированный результат `{ type: "start" }`. Маршрутизатор вызывает `execute()`; реализация находится в `supabase/src/application/start-use-case.ts`.
 
 ## Вход и поведение
 

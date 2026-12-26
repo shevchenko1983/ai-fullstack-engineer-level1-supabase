@@ -5,15 +5,15 @@ title showCommandsUseCase
 Person(user, "Пользователь Telegram")
 System_Ext(telegramApi, "Telegram Bot API")
 
-Container_Boundary(botApplication, "Bot application (Node.js service)") {
-  Component(router, "telegramMessageRouter", "Webhook роутер")
+Container_Boundary(botApplication, "Supabase Edge Function runtime (Deno 2)") {
+  Component(router, "telegramWebhookHandler", "Edge webhook handler")
   Component(useCase, "showCommandsUseCase", "Возвращает outcome списка команд")
   Component(presenter, "telegramResponsePresenter", "Форматирует список и default-фразу")
   Component(telegramAdapter, "telegramApiClient", "Отправляет текст")
 }
 
 Rel_D(user, telegramApi, "Отправляет обычный текст или неизвестную slash-команду")
-Rel_D(telegramApi, router, "POST /telegram/webhook через HTTPS")
+Rel_D(telegramApi, router, "POST /functions/v1/telegram-webhook через HTTPS")
 Rel_D(router, useCase, "execute()")
 Rel_D(useCase, router, "commands outcome")
 Rel_D(router, presenter, "Передаёт outcome")

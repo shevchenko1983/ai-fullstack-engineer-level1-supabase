@@ -6,8 +6,8 @@ Person(user, "Пользователь Telegram")
 System_Ext(jokeApi, "JokeAPI")
 System_Ext(telegramApi, "Telegram Bot API")
 
-Container_Boundary(botApplication, "Bot application (Node.js service)") {
-  Component(router, "telegramMessageRouter", "Webhook роутер")
+Container_Boundary(botApplication, "Supabase Edge Function runtime (Deno 2)") {
+  Component(router, "telegramWebhookHandler", "Edge webhook handler")
   Component(useCase, "getJokeUseCase", "Проверяет аргументы и получает шутку")
   Component(jokeAdapter, "jokeApiClient", "Запрашивает и проверяет ответ")
   Component(presenter, "telegramResponsePresenter", "Форматирует шутку и тексты ошибок")
@@ -15,7 +15,7 @@ Container_Boundary(botApplication, "Bot application (Node.js service)") {
 }
 
 Rel_D(user, telegramApi, "Отправляет команду /joke")
-Rel_D(telegramApi, router, "POST /telegram/webhook через HTTPS")
+Rel_D(telegramApi, router, "POST /functions/v1/telegram-webhook через HTTPS")
 Rel_D(router, useCase, "execute(argumentsText)")
 Rel_D(useCase, router, "Лишние слова/неизвестная категория → structured outcome; API пропущен")
 Rel_D(useCase, jokeAdapter, "Допустимая категория (или Any) → getJoke")

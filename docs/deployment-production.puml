@@ -3,36 +3,31 @@ left to right direction
 skinparam shadowing false
 skinparam componentStyle rectangle
 
-title Deployment · Production
+title Deployment target · Supabase Edge Functions
 
 actor "Пользователь Telegram" as user
 node "Telegram platform" as telegram {
   component "Telegram Bot API" as telegramApi
 }
-node "Render" as render {
-  node "Web Service · Node.js" as app {
-    component "Hono webhook server" as server
-    component "Use cases + presenter" as application
-    component "External API adapters" as adapters
-  }
-  artifact "Render environment variables\nTELEGRAM_BOT_TOKEN\nTELEGRAM_WEBHOOK_SECRET\nPUBLIC_URL\nPORT (platform-provided)" as env
-  component "Health check\nGET /health" as health
+cloud "Supabase project\nwhemrtubapyowajograx.supabase.co" as supabase {
+  component "Supabase Edge gateway" as gateway
+  component "telegram-webhook\nDeno 2" as webhook
+  component "set-webhook\nprotected setup endpoint" as setup
+  component "Shared use cases, presenter\nand API adapters" as app
 }
 cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
 
 user --> telegramApi : Commands
-telegramApi --> server : HTTPS POST /telegram/webhook\nPUBLIC_URL
-server --> telegramApi : setWebhook / sendMessage / sendPhoto
-server --> application : Route command; present result
-application --> adapters : Request external data
-adapters --> externalApis : HTTPS API requests
-env --> app : Inject configuration
-health --> server : GET /health
+telegramApi --> gateway : HTTPS POST /functions/v1/telegram-webhook
+gateway --> webhook : Route update
+webhook --> app : Verify Telegram secret and process
+app --> telegramApi : sendMessage / sendPhoto
+app --> externalApis : HTTPS API requests
+setup --> telegramApi : setWebhook(callback URL)
 
-note bottom of render
-Build: npm ci --frozen-lockfile
-Start: node index.mjs
-No database or persistent application state.
-Secret values are configured in Render, not shown here.
+note bottom of supabase
+This diagram shows the deployment target only; no remote deployment was performed.
+Secrets are configured as Supabase function secrets, not shown here.
+No database or persistent application state is used by the bot.
 end note
 @enduml

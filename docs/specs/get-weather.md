@@ -2,7 +2,7 @@
 
 ## Назначение и запуск
 
-Сценарий `getWeatherUseCase` обрабатывает `/weather` и возвращает структурированный результат для найденной погоды или предусмотренной ошибки. Маршрутизатор вызывает `execute(cityInput)`; реализация находится в `src/application/get-weather-use-case.mjs`. Текст ответа формирует `telegramResponsePresenter`.
+Сценарий `getWeatherUseCase` обрабатывает `/weather` и возвращает структурированный результат для найденной погоды или предусмотренной ошибки. Маршрутизатор вызывает `execute(cityInput)`; реализация находится в `supabase/src/application/get-weather-use-case.ts`. Текст ответа формирует `telegramResponsePresenter`.
 
 ## Вход и проверка
 
