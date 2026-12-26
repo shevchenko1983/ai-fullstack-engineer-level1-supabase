@@ -1,0 +1,21 @@
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/config.jsonc.bak
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local Claude Code and course session data
+.claude/settings.local.json
+.javarush/
+
+# OS files
+.DS_Store
+Thumbs.db

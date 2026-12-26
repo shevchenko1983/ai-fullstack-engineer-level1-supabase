@@ -1,0 +1,35 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title getJokeUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(jokeApi, "JokeAPI")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Bot application (Node.js service)") {
+  Component(router, "telegramMessageRouter", "Webhook роутер")
+  Component(useCase, "getJokeUseCase", "Проверяет аргументы и получает шутку")
+  Component(jokeAdapter, "jokeApiClient", "Запрашивает и проверяет ответ")
+  Component(presenter, "telegramResponsePresenter", "Форматирует шутку и тексты ошибок")
+  Component(telegramAdapter, "telegramApiClient", "Отправляет текст")
+}
+
+Rel_D(user, telegramApi, "Отправляет команду /joke")
+Rel_D(telegramApi, router, "POST /telegram/webhook через HTTPS")
+Rel_D(router, useCase, "execute(argumentsText)")
+Rel_D(useCase, router, "Лишние слова/неизвестная категория → structured outcome; API пропущен")
+Rel_D(useCase, jokeAdapter, "Допустимая категория (или Any) → getJoke")
+Rel_D(jokeAdapter, jokeApi, "GET /joke/{category}?safe-mode&lang=en")
+Rel_D(jokeApi, jokeAdapter, "single/twopart, error:true, HTTP/network error или некорректный ответ")
+Rel_D(jokeAdapter, useCase, "Результат или исключение")
+Rel_D(useCase, router, "Structured joke/category/service outcome")
+Rel_D(router, presenter, "Передаёт outcome для форматирования")
+Rel_D(presenter, router, "Текст шутки, category-not-found, invalid-query или service-unavailable")
+Rel_D(router, telegramAdapter, "sendMessage")
+Rel_D(telegramAdapter, telegramApi, "sendMessage")
+Rel_D(telegramApi, telegramAdapter, "Успех или исключение")
+Rel_D(telegramAdapter, router, "Результат доставки или ошибка")
+Rel_D(router, user, "Доставлено → HTTP 200")
+Rel_D(router, user, "Ошибка доставки → HTTP 502")
+
+@enduml

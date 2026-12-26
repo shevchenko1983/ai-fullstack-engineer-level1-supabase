@@ -1,0 +1,67 @@
+# Telegram bot: Supabase Edge Functions migration design
+
+## Intent
+Move the existing Telegram bot from Node.js/Hono to TypeScript running in Supabase Edge Functions. Keep the existing Telegram commands and provider integrations, use Cloudflare Tunnel for local Telegram delivery, and provide Deno tasks for the local workflow. The remote Supabase project URL is `https://whemrtubapyowajograx.supabase.co`.
+
+## Goals
+- Remove Hono and the Node HTTP server from the bot runtime.
+- Move bot modules from `.mjs` to TypeScript modules that run in Supabase Edge Runtime (Deno).
+- Keep `/start`, `/convert`, `/weather`, `/joke`, and `/dog` behavior and response fallbacks.
+- Create a Telegram webhook Edge Function and a separately protected webhook-registration Edge Function.
+- Configure local Supabase CLI startup with only the services required to serve Edge Functions; do not introduce database use.
+- Add Deno tasks with descriptions for starting/stopping local Supabase, opening a Cloudflare tunnel, registering the webhook, and serving functions with hot reload.
+- Prepare configuration for a future Cloudflare HTTPS URL without inventing or hardcoding that URL.
+- Update project guidance and deployment diagrams to reflect the new runtime.
+
+## Non-goals
+- No database, Auth, Storage, Realtime, or application state persistence.
+- No Cloudflare account provisioning or tunnel credential creation.
+- No deployment to the remote Supabase project and no live Telegram messages during tests.
+- No redesign of bot commands or provider behavior.
+
+## Approaches considered
+1. **Supabase Edge Functions in TypeScript (selected):** moves the HTTP boundary into Supabase, removes Hono, and fits the requested Deno task workflow.
+2. Keep the Hono server and add Supabase alongside it: rejected because the bot would continue to depend on Hono and maintain two runtime boundaries.
+3. Add a Supabase database-backed worker: rejected because the existing bot has no persistent state or database dependency.
+
+## Architecture
+- `telegram-webhook` is the public Telegram ingress. It validates `x-telegram-bot-api-secret-token`, parses updates, and calls shared bot handling code that dispatches the existing use cases, presents results, and replies through the Telegram Bot API.
+- `set-webhook` is a separate operator function that registers the configured HTTPS webhook URL and Telegram secret token. It is safe to invoke repeatedly: repeated registration of the same URL and settings succeeds without duplicate state or harmful side effects.
+- `set-webhook` requires a separate `TELEGRAM_SETUP_SECRET` in the `x-telegram-setup-secret` header. The function must reject missing or incorrect values before calling Telegram.
+- Existing adapter, application, presenter, and configuration responsibilities remain recognizable, but source modules become `.ts` and use Deno-compatible APIs. The application remains stateless; no Supabase client is added without a concrete need.
+- Local runtime path: Telegram → Cloudflare HTTPS tunnel → local Supabase Edge Function gateway → `telegram-webhook` → shared bot handler → use case/provider adapter → Telegram Bot API.
+- The configured project URL is the remote Supabase project address. Local execution uses the local Supabase gateway URL. Neither value is treated as a secret.
+
+## Configuration and security
+- Keep `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_SETUP_SECRET` out of source control and logs. Provide only empty placeholders in the example env file and ensure local env files are ignored.
+- Keep `TELEGRAM_WEBHOOK_URL` configurable; it will be populated with the Cloudflare HTTPS tunnel URL when one exists. Function paths are composed explicitly and validated as HTTPS for Telegram registration.
+- The webhook function authenticates Telegram updates using its secret header. Its platform JWT setting must permit Telegram to call it, so Telegram-secret validation is mandatory.
+- `set-webhook` requires `TELEGRAM_SETUP_SECRET` in `x-telegram-setup-secret`; the Telegram token is never returned or logged.
+- Tests use mocked fetch responses for Telegram and external provider calls.
+
+## Supabase and Deno workflow
+Create `deno.json` tasks with a `description` on each task:
+- `supabase:start` — start local Supabase with unneeded services excluded/disabled.
+- `supabase:stop` — stop the local stack.
+- `cloudflare:tunnel` — expose the local Supabase function gateway on the configured local port using `cloudflared`.
+- `telegram:webhook:register` — invoke the protected local setup function using the configured tunnel URL.
+- `functions:serve` — serve Edge Functions with hot reload and local environment values.
+
+The local CLI configuration must be checked against the installed Supabase CLI's supported service exclusions before execution. Do not start a DB or other services solely because a default config enables them.
+
+## Migration and verification
+1. Confirm the current module boundaries and existing tests/dependencies; identify all Node/Hono-only imports before editing.
+2. Add TypeScript types and tests for the existing behavior and webhook security at the Edge Function boundary.
+3. Port the app modules and adapters to Deno-compatible TypeScript imports; create both Edge Functions.
+4. Add minimal CLI configuration, Deno tasks, and environment examples; remove the Hono/Node server entry point and obsolete dependencies only after the Edge path is in place.
+5. Update README, `AGENTS.md`, and diagrams.
+6. Run TypeScript/Deno checks and unit tests with mocked network calls; run the local Supabase CLI and verify health/HTTP cases. Do not register against Telegram until a user-provided Cloudflare URL and secrets are configured.
+
+## Acceptance criteria
+- No Hono import, Hono server startup, or Hono runtime dependency remains in the bot path.
+- Every bot source module uses TypeScript and runs under Supabase Edge Runtime.
+- Both Edge Functions exist; webhook rejects missing/wrong Telegram secret and setup rejects unauthorized callers.
+- Existing command paths and fallback responses are covered by tests.
+- All five requested Deno tasks have descriptions and use the local Supabase/Cloudflare workflow.
+- The remote project URL is represented as configuration/CLI target metadata, with no deploy performed.
+- Local development starts only services required by the installed Supabase CLI; no application database dependency or persistent bot data is introduced.
