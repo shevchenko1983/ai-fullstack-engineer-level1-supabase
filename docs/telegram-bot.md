@@ -1,0 +1,78 @@
+# Telegram-бот на Supabase Edge Functions
+
+Бот принимает Telegram updates через Supabase Edge Function `telegram-webhook` и отвечает на `/start`, `/convert`, `/weather`, `/joke` и `/dog`. Валюты берутся из Frankfurter, погода — из Open-Meteo, шутки — из JokeAPI, фотографии собак — из Dog CEO API. Бот не хранит данные пользователя и не использует Supabase Database.
+
+## Среда и конфигурация
+
+Нужны Deno 2, Supabase CLI, Docker и Cloudflare `cloudflared`. Скопируй `supabase/functions/.env.example` в игнорируемый `supabase/functions/.env`; не добавляй секреты в Git и не вставляй их в исходники.
+
+- `TELEGRAM_BOT_TOKEN` — токен бота.
+- `TELEGRAM_WEBHOOK_SECRET` — секрет, который Telegram присылает в `x-telegram-bot-api-secret-token`.
+- `PUBLIC_URL` — HTTPS origin текущего окружения без завершающего `/`. Локально это hostname Cloudflare tunnel, в production — URL Supabase-проекта. Код добавляет `/functions/v1/telegram-webhook`.
+
+Не логируй секреты, заголовки авторизации или тело Telegram update. `telegram-webhook` возвращает общие статусы без тела update. Публичный `set-webhook` логирует и возвращает callback URL и результат Telegram API; bot token и Telegram secret не включаются в этот ответ.
+
+## Локальный запуск
+
+1. Запусти локальный стек: `deno task dev:up`.
+2. В отдельном терминале запусти функции: `deno task dev:fn`. Функции автоматически перезагружаются при изменении исходников. Env-файл для них — `supabase/functions/.env`.
+3. Открой Cloudflare Quick Tunnel в отдельном терминале: `deno task dev:tunnel`. Туннель направлен на локальный Supabase gateway `127.0.0.1:54321`.
+4. Запиши Cloudflare HTTPS origin без завершающего `/` в `PUBLIC_URL` в `supabase/functions/.env` (без пути функции). Перезапусти `dev:fn`, чтобы функция подхватила значение.
+5. Зарегистрируй адрес в Telegram: `deno task dev:webhook`. Локальная `set-webhook` добавляет к `PUBLIC_URL` путь `/functions/v1/telegram-webhook`; повторная регистрация тех же настроек безопасна.
+6. Останови стек и туннель командой `deno task dev:down`.
+
+Локальный Supabase CLI v3.7.0 не предлагает исключить контейнер PostgreSQL через `supabase start --exclude`; поэтому стартовая задача оставляет его как CLI-инфраструктуру вместе с gateway/Kong и Edge Runtime. Бот к БД не подключается, миграций/seed-данных и постоянного состояния нет. Auth, Realtime, Storage, Studio, SMTP, Analytics и прочие ненужные сервисы исключены или отключены.
+
+## Deno tasks
+
+- `deno task dev:start` — полный идемпотентный запуск стека, туннеля и webhook; принимает `--restart` и `--no-webhook`.
+- `deno task dev:up` — запустить локальный Supabase stack.
+- `deno task dev:stack:down` — остановить stack, сохранив volumes.
+- `deno task dev:down` — остановить stack и туннель.
+- `deno task dev:reset` — остановить stack и удалить локальные volumes.
+- `deno task dev:tunnel` — открыть Cloudflare Quick Tunnel.
+- `deno task dev:tunnel:stop` — остановить только туннель к `127.0.0.1:54321`.
+- `deno task dev:webhook` — вызвать регистрацию настроенного Telegram webhook.
+- `deno task dev:fn` — локально обслуживать Edge Functions с hot reload.
+- `deno task dev:fn:debug` — запустить функции с V8 debugger.
+
+Список задач и их описания можно посмотреть командой `deno task`. Проверка тестов и типов выполняется прямыми командами Deno.
+
+## Удалённый деплой Edge Functions
+
+После проверки тестов и типов прямыми командами Deno задеплой обе функции в целевой проект:
+
+- `supabase functions deploy telegram-webhook set-webhook --remote=whemrtubapyowajograx --no-verify-jwt --use-api`
+- `supabase functions list --remote=whemrtubapyowajograx` — проверить, что обе функции появились.
+
+Перед использованием проверь, что Telegram-секреты заданы в Supabase Secrets; значения не выводи в терминал, Git или чат. Деплой не регистрирует webhook в Telegram — для этого отдельно нужен реальный Cloudflare HTTPS URL.
+
+## Edge Functions и безопасность
+
+- Оба `index.ts` экспортируют `fetch` через `withSupabase` из `jsr:@supabase/server@1.10.0` с `auth: "none"`. Supabase gateway JWT-проверка отключена; `telegram-webhook` требует `x-telegram-bot-api-secret-token`.
+- `telegram-webhook` проверяет Telegram secret header, затем разбирает update, запускает use case и отправляет ответ в Telegram. Telegram обычно отправляет POST; код не делает отдельной проверки HTTP-метода.
+- `set-webhook` публично доступен без дополнительной аутентификации. Он формирует callback строкой `${PUBLIC_URL}/functions/v1/telegram-webhook`, не принимает URL из запроса, логирует callback URL и результат Telegram API и возвращает `{ webhookUrl, result }`. Ошибки из адаптера в `index.ts` не перехватываются.
+- Исходящие запросы к Telegram и внешним API выполняются напрямую через `fetch`; тесты используют стабированные ответы и не отправляют реальные сообщения.
+
+## Команды
+
+- `/start` — приветствие и примеры.
+- `/convert 100 USD EUR` — конвертация суммы; коды валют — по три буквы.
+- `/weather London` — текущая погода для города.
+- `/joke [категория]` — безопасная шутка; категории: `Any`, `Misc`, `Programming`, `Dark`, `Pun`, `Spooky`, `Christmas`.
+- `/dog` — случайное фото собаки.
+
+Неизвестная команда и обычный текст показывают список команд. Некорректный ввод и ошибки внешних API получают предусмотренные ответы; при отказе Telegram отправить фото/результат используется текстовый fallback.
+
+## Структура
+
+- `supabase/functions/telegram-webhook/index.ts` — Telegram ingress.
+- `supabase/functions/set-webhook/index.ts` — endpoint регистрации webhook.
+- `supabase/src/presentation/` — обработка Telegram updates и presenter; HTTP Edge Function bodies находятся в `index.ts`.
+- `supabase/src/application/` — use case'ы команд.
+- `supabase/src/adapters/` — Telegram и внешние API.
+- `supabase/src/config.ts` и `types.ts` — конфигурация и типизированные контракты.
+- `supabase/functions/` — только entrypoints `telegram-webhook` и `set-webhook`.
+- `tests/*.test.ts` — поведенческие тесты.
+
+Актуальные архитектурные схемы и use-case диаграммы находятся в `docs/*.puml` и `docs/use-cases/`. SVG-экспорты удалены, потому что были устаревшими; локального PlantUML renderer нет.

@@ -1,0 +1,43 @@
+@startuml deployment-local
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+title Deployment · Local Supabase development
+
+actor "Пользователь Telegram" as user
+node "Telegram platform" as telegram {
+  component "Telegram Bot API" as telegramApi
+}
+cloud "HTTPS tunnel\nCloudflare Quick Tunnel" as tunnel
+node "Developer workstation" as workstation {
+  node "Supabase local stack" as supabase {
+    component "Kong API gateway\n127.0.0.1:54321" as gateway
+    component "Supabase Edge Runtime\nDeno 2 · hot reload" as edgeRuntime
+    component "telegram-webhook" as webhook
+    component "set-webhook" as setup
+    component "Shared use cases, presenter\nand external API adapters" as app
+  }
+  component "Deno tasks\nstart / stop / serve / register" as tasks
+  component "Configuration\nTELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,\nPUBLIC_URL" as config
+}
+cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
+
+tasks --> supabase : Start/stop/serve
+user --> telegramApi : Commands
+telegramApi --> tunnel : HTTPS webhook
+ tunnel --> gateway : POST /functions/v1/telegram-webhook
+gateway --> webhook : Route request
+webhook --> app : Validate and process update
+app --> telegramApi : sendMessage / sendPhoto
+app --> externalApis : HTTPS API requests
+setup --> telegramApi : setWebhook(PUBLIC_URL + /functions/v1/telegram-webhook)
+config --> webhook : Telegram secret
+config --> setup : Configured HTTPS callback
+
+note right of supabase
+The CLI keeps PostgreSQL as local infrastructure because it cannot be excluded
+from `supabase start`; the bot has no database client, migrations, seeds or persisted state.
+Auth, Realtime, Storage, Studio, SMTP and Analytics are disabled/excluded.
+end note
+@enduml

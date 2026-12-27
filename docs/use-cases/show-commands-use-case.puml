@@ -1,0 +1,28 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title showCommandsUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Supabase Edge Function runtime (Deno 2)") {
+  Component(router, "telegramWebhookHandler", "Edge webhook handler")
+  Component(useCase, "showCommandsUseCase", "Возвращает outcome списка команд")
+  Component(presenter, "telegramResponsePresenter", "Форматирует список и default-фразу")
+  Component(telegramAdapter, "telegramApiClient", "Отправляет текст")
+}
+
+Rel_D(user, telegramApi, "Отправляет обычный текст или неизвестную slash-команду")
+Rel_D(telegramApi, router, "POST /functions/v1/telegram-webhook через HTTPS")
+Rel_D(router, useCase, "execute()")
+Rel_D(useCase, router, "commands outcome")
+Rel_D(router, presenter, "Передаёт outcome")
+Rel_D(presenter, router, "Список с фразой «Рад буду помочь, выбери команду:»")
+Rel_D(router, telegramAdapter, "sendMessage")
+Rel_D(telegramAdapter, telegramApi, "Telegram sendMessage")
+Rel_D(telegramApi, telegramAdapter, "Успех или исключение")
+Rel_D(telegramAdapter, router, "Результат доставки или ошибка")
+Rel_D(router, user, "Доставлено → HTTP 200")
+Rel_D(router, user, "Ошибка Telegram → HTTP 502")
+
+@enduml

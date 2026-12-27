@@ -1,0 +1,92 @@
+@startuml telegram-bot-components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Component.puml
+
+skinparam backgroundColor #FFFFFF
+skinparam linetype ortho
+skinparam nodesep 42
+skinparam ranksep 48
+skinparam shadowing false
+UpdateElementStyle("Person", $bgColor="#F0FDF4", $fontColor="#17263C", $borderColor="#4C9A68")
+UpdateElementStyle("ExternalSystem", $bgColor="#FFF8E8", $fontColor="#17263C", $borderColor="#C48A24")
+UpdateElementStyle("Component", $bgColor="#FFFFFF", $fontColor="#17263C", $borderColor="#52718F")
+UpdateElementStyle("Container", $bgColor="#F8FAFC", $fontColor="#17263C", $borderColor="#60758D")
+AddRelTag("telegramTraffic", $lineColor="#2563EB", $textColor="#1D4ED8")
+
+title C4 · Компоненты Telegram-бота
+
+Person(telegramUser, "Пользователь Telegram", "Отправляет команды боту")
+System_Ext(telegramBotApi, "Telegram Bot API", "Webhook · sendMessage · sendPhoto · setWebhook")
+System_Ext(cloudflareTunnel, "Cloudflare Quick Tunnel", "Только development: HTTPS-туннель к Supabase local gateway")
+System_Ext(supabaseProject, "Supabase project", "https://whemrtubapyowajograx.supabase.co")
+System_Ext(frankfurter, "Frankfurter", "Курсы валют")
+System_Ext(openMeteoGeocoding, "Open-Meteo Geocoding API", "Поиск города по названию")
+System_Ext(openMeteoForecast, "Open-Meteo Forecast API", "Текущая погода по координатам")
+System_Ext(jokeApi, "JokeAPI", "Шутки · safe-mode · lang=en")
+System_Ext(dogCeo, "Dog CEO API", "Случайный URL изображения")
+
+Container_Boundary(bot, "Supabase Edge Functions · Deno 2") {
+  Boundary(presentationLayer, "PRESENTATION · HTTP + ROUTING", "Layer") {
+    Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Ожидает Telegram POST; явной проверки HTTP-метода нет, Telegram secret header обязателен")
+    Component(webhookHandler, "telegramWebhookHandler", "Request handler", "Проверяет x-telegram-bot-api-secret-token и вызывает общий обработчик")
+    Component(setupEntry, "set-webhook/index.ts", "Edge Function · auth none", "Публично регистрирует callback из PUBLIC_URL; возвращает URL и результат Telegram")
+    Component(presenter, "telegramResponsePresenter", "Presenter", "Преобразует outcomes use case в текстовое или фото payload")
+  }
+
+  Boundary(configLayer, "CONFIGURATION + SHARED HANDLER", "Layer") {
+    Component(config, "config.ts", "Deno env", "TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, PUBLIC_URL")
+    Component(updateHandler, "handleTelegramUpdate", "Shared handler", "Роутит Telegram command к use case и доставляет результат/fallback")
+  }
+
+  Boundary(applicationLayer, "APPLICATION · USE CASES", "Layer") {
+    Component(startUseCase, "startUseCase", "Application use case", "Возвращает outcome приветствия · /start")
+    Component(showCommandsUseCase, "showCommandsUseCase", "Application use case", "Возвращает outcome списка команд")
+    Component(convertCurrencyUseCase, "convertCurrencyUseCase", "Application use case", "Проверяет аргументы и координирует конвертацию · /convert")
+    Component(getWeatherUseCase, "getWeatherUseCase", "Application use case", "Получает данные погоды · /weather")
+    Component(getJokeUseCase, "getJokeUseCase", "Application use case", "Проверяет категорию и получает шутку · /joke")
+    Component(getDogUseCase, "getDogUseCase", "Application use case", "Получает URL случайного фото · /dog")
+  }
+
+  Boundary(adaptersLayer, "ADAPTERS · EXTERNAL HTTP", "Layer") {
+    Component(telegramApiClient, "telegramApiClient", "Telegram adapter", "Отправляет sendMessage / sendPhoto и вызывает setWebhook")
+    Component(frankfurterApiClient, "frankfurterApiClient", "HTTP adapter", "Запрашивает курс валют")
+    Component(weatherApiClient, "weatherApiClient", "HTTP adapter", "Геокодирование, затем прогноз")
+    Component(jokeApiClient, "jokeApiClient", "HTTP adapter", "Запрашивает шутку с safe-mode")
+    Component(dogApiClient, "dogApiClient", "HTTP adapter", "Запрашивает случайный URL фото")
+  }
+}
+
+Rel(telegramUser, telegramBotApi, "Отправляет команды", "Telegram", $tags="telegramTraffic")
+Rel(telegramBotApi, cloudflareTunnel, "Development webhook ingress", "HTTPS", $tags="telegramTraffic")
+Rel(cloudflareTunnel, webhookEntry, "POST /functions/v1/telegram-webhook", "HTTPS", $tags="telegramTraffic")
+Rel(telegramBotApi, webhookEntry, "Hosted POST /functions/v1/telegram-webhook", "HTTPS", $tags="telegramTraffic")
+Rel(supabaseProject, webhookEntry, "Hosts Edge Function")
+Rel(supabaseProject, setupEntry, "Hosts Edge Function")
+
+Rel(webhookEntry, webhookHandler, "Delegates Request")
+Rel(webhookHandler, config, "Reads Telegram webhook secret")
+Rel(webhookHandler, updateHandler, "Passes validated update")
+Rel(setupEntry, config, "Reads configured callback URL")
+Rel(setupEntry, telegramApiClient, "Registers callback")
+Rel(updateHandler, startUseCase, "Command /start")
+Rel(updateHandler, convertCurrencyUseCase, "Command /convert")
+Rel(updateHandler, getWeatherUseCase, "Command /weather")
+Rel(updateHandler, getJokeUseCase, "Command /joke")
+Rel(updateHandler, getDogUseCase, "Command /dog")
+Rel(updateHandler, showCommandsUseCase, "Unknown command / text")
+Rel(updateHandler, presenter, "Formats outcome")
+Rel(presenter, updateHandler, "Returns Telegram payload")
+Rel(updateHandler, telegramApiClient, "Sends response; text fallback on photo failure")
+
+Rel(convertCurrencyUseCase, frankfurterApiClient, "getRate; if currencies differ")
+Rel(getWeatherUseCase, weatherApiClient, "getCurrentWeather")
+Rel(getJokeUseCase, jokeApiClient, "getJoke")
+Rel(getDogUseCase, dogApiClient, "getRandomImageUrl")
+Rel(telegramApiClient, telegramBotApi, "sendMessage / sendPhoto / setWebhook", "HTTPS", $tags="telegramTraffic")
+Rel(frankfurterApiClient, frankfurter, "GET currency rate", "HTTPS")
+Rel(weatherApiClient, openMeteoGeocoding, "GET city search", "HTTPS")
+Rel(weatherApiClient, openMeteoForecast, "GET current forecast", "HTTPS")
+Rel(jokeApiClient, jokeApi, "GET safe joke", "HTTPS")
+Rel(dogApiClient, dogCeo, "GET random photo", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

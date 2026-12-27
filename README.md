@@ -1,2 +1,12 @@
-# ai-fullstack-engineer-level1-supabase
-Development Telegramm Bot with Supabase backend and Docker containers
+# Telegram-бот на Supabase Edge Functions
+
+Stateless Telegram-бот на TypeScript/Deno. Telegram webhook обрабатывается Supabase Edge Function; для локальной доставки используется Cloudflare Tunnel. Бот отвечает на `/start`, `/convert`, `/weather`, `/joke` и `/dog`.
+
+## Быстрый старт
+
+1. Установи Deno 2, Supabase CLI, Docker и `cloudflared`.
+2. Скопируй `supabase/functions/.env.example` в `supabase/functions/.env` и заполни секреты. `PUBLIC_URL` — HTTPS origin без завершающего `/`; код добавит путь `/functions/v1/telegram-webhook`.
+3. Запусти `deno task dev:up`, затем `deno task dev:fn`.
+4. В отдельном терминале запусти `deno task dev:tunnel`, а после обновления `PUBLIC_URL` выполни `deno task dev:webhook`.
+
+Полная инструкция, доступные задачи запуска, ограничения локального Supabase CLI и архитектура — в [`docs/telegram-bot.md`](docs/telegram-bot.md).

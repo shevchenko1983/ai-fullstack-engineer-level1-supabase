@@ -1,0 +1,36 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title getDogUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(dogCeo, "Dog CEO API")
+System_Ext(telegramApi, "Telegram Bot API")
+
+Container_Boundary(botApplication, "Supabase Edge Function runtime (Deno 2)") {
+  Component(router, "telegramWebhookHandler", "Edge webhook handler")
+  Component(useCase, "getDogUseCase", "Получает URL случайного фото")
+  Component(dogAdapter, "dogApiClient", "Запрашивает и проверяет URL изображения")
+  Component(presenter, "telegramResponsePresenter", "Формирует photo payload и текстовые ошибки")
+  Component(telegramAdapter, "telegramApiClient", "Отправляет фото или текст")
+}
+
+Rel_D(user, telegramApi, "Отправляет команду /dog")
+Rel_D(telegramApi, router, "POST /functions/v1/telegram-webhook через HTTPS")
+Rel_D(router, useCase, "execute(argumentsText); дополнительные слова игнорируются")
+Rel_D(useCase, dogAdapter, "Запрашивает фото независимо от лишних слов")
+Rel_D(dogAdapter, dogCeo, "GET /api/breeds/image/random")
+Rel_D(dogCeo, dogAdapter, "HTTPS URL или HTTP/network/API ошибка")
+Rel_D(dogAdapter, useCase, "URL либо исключение")
+Rel_D(useCase, router, "photo или service-unavailable outcome")
+Rel_D(router, presenter, "Передаёт outcome")
+Rel_D(presenter, router, "sendPhoto payload либо текст ошибки")
+Rel_D(router, telegramAdapter, "sendPhoto (URL изображения)")
+Rel_D(telegramAdapter, telegramApi, "sendPhoto")
+Rel_D(telegramApi, telegramAdapter, "Успех либо исключение отправки")
+Rel_D(telegramAdapter, router, "Ошибка sendPhoto передана маршрутизатору")
+Rel_D(router, telegramAdapter, "Повтор sendMessage с fallback `⚠️ Не получилось отправить фото, попробуй ещё раз.`")
+Rel_D(telegramAdapter, router, "Ошибка fallback передана маршрутизатору")
+Rel_D(router, user, "Фото/сообщение отправлено → HTTP 200")
+Rel_D(router, user, "Сбой обеих отправок → HTTP 502")
+
+@enduml

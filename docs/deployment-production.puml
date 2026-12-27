@@ -1,0 +1,34 @@
+@startuml deployment-production
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+title Deployment target · Supabase Edge Functions
+
+actor "Пользователь Telegram" as user
+node "Telegram platform" as telegram {
+  component "Telegram Bot API" as telegramApi
+}
+cloud "Supabase project\nwhemrtubapyowajograx.supabase.co" as supabase {
+  component "Supabase Edge gateway" as gateway
+  component "telegram-webhook\nDeno 2" as webhook
+  component "set-webhook\npublic registration endpoint · auth none" as setup
+  component "Shared use cases, presenter\nand API adapters" as app
+}
+cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
+
+user --> telegramApi : Commands
+telegramApi --> gateway : HTTPS POST /functions/v1/telegram-webhook
+gateway --> webhook : Route update
+webhook --> app : Verify Telegram secret and process
+app --> telegramApi : sendMessage / sendPhoto
+app --> externalApis : HTTPS API requests
+setup --> telegramApi : setWebhook(PUBLIC_URL + /functions/v1/telegram-webhook)
+
+note bottom of supabase
+This diagram describes the production target topology.
+Verify deployed function versions with Supabase CLI; deployment does not register Telegram's live webhook.
+Secrets are configured as Supabase function secrets, not shown here.
+No database or persistent application state is used by the bot.
+end note
+@enduml

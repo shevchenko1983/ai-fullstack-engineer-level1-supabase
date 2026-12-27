@@ -1,0 +1,35 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Dynamic.puml
+
+title convertCurrencyUseCase
+Person(user, "Пользователь Telegram")
+System_Ext(telegramApi, "Telegram Bot API")
+System_Ext(frankfurter, "Frankfurter")
+
+Container_Boundary(botApplication, "Supabase Edge Function runtime (Deno 2)") {
+  Component(router, "telegramWebhookHandler", "Edge webhook handler")
+  Component(useCase, "convertCurrencyUseCase", "Валидирует ввод и получает результат конвертации")
+  Component(presenter, "telegramResponsePresenter", "Форматирует результат в Telegram payload")
+  Component(telegramAdapter, "telegramApiClient", "Отправляет сообщения")
+  Component(fxAdapter, "frankfurterApiClient", "Получает курс валют")
+}
+
+Rel_D(user, telegramApi, "Отправляет команду /convert")
+Rel_D(telegramApi, router, "POST /functions/v1/telegram-webhook через HTTPS")
+Rel_D(router, useCase, "execute(argumentsText)")
+Rel_D(useCase, router, "Невалидный ввод → structured outcome; API пропущен")
+Rel_D(useCase, router, "Валюты совпадают → курс 1; иначе результат/ошибка Frankfurter")
+Rel_D(useCase, fxAdapter, "Разные валюты → getRate")
+Rel_D(fxAdapter, frankfurter, "GET latest?base=…&symbols=…")
+Rel_D(frankfurter, fxAdapter, "Курс или HTTP/сетевая ошибка")
+Rel_D(router, presenter, "Передаёт outcome для форматирования")
+Rel_D(presenter, router, "Текст ответа; для результата также fallback при сбое доставки")
+Rel_D(router, telegramAdapter, "sendMessage с результатом")
+Rel_D(telegramAdapter, telegramApi, "sendMessage")
+Rel_D(telegramApi, telegramAdapter, "Успех или исключение")
+Rel_D(telegramAdapter, router, "Ошибка доставки результата передана маршрутизатору")
+Rel_D(router, telegramAdapter, "Повтор sendMessage с fallback; повторная ошибка пробрасывается")
+Rel_D(router, user, "Успех → HTTP 200")
+Rel_D(router, user, "Ошибка доставки fallback/ответа → HTTP 502")
+
+@enduml
