@@ -25,18 +25,18 @@
 
 ## Deno tasks
 
-- `deno task dev:start` — полный идемпотентный запуск стека, туннеля и webhook; принимает `--restart` и `--no-webhook`.
+- `deno task dev:start` — полный идемпотентный запуск стека, туннеля и webhook на Windows и Linux; принимает `--restart` и `--no-webhook`. Dispatcher автоматически выбирает `deno.windows.json` или `deno.linux.json`; пользовательские команды одинаковы для обеих ОС.
 - `deno task dev:up` — запустить локальный Supabase stack.
 - `deno task dev:stack:down` — остановить stack, сохранив volumes.
 - `deno task dev:down` — остановить stack и туннель.
 - `deno task dev:reset` — остановить stack и удалить локальные volumes.
 - `deno task dev:tunnel` — открыть Cloudflare Quick Tunnel.
-- `deno task dev:tunnel:stop` — остановить только туннель к `127.0.0.1:54321`.
+- `deno task dev:tunnel:stop` — остановить только туннель к `127.0.0.1:54321` на Windows или Linux через platform dispatcher.
 - `deno task dev:webhook` — вызвать регистрацию настроенного Telegram webhook.
 - `deno task dev:fn` — локально обслуживать Edge Functions с hot reload.
 - `deno task dev:fn:debug` — запустить функции с V8 debugger.
 
-Список задач и их описания можно посмотреть командой `deno task`. Проверка тестов и типов выполняется прямыми командами Deno.
+Список пользовательских задач и их описания можно посмотреть командой `deno task`; внутренние платформенные команды в него не входят. Их определения лежат в `deno.windows.json` и `deno.linux.json` и выбираются автоматически. Проверка тестов и типов выполняется прямыми командами Deno.
 
 ## Удалённый деплой Edge Functions
 

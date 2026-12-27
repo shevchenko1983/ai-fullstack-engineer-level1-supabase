@@ -1,19 +1,25 @@
+import {
+  platformConfigPath,
+  platformTaskName,
+  tunnelProbeIsRunning,
+} from "./dev-platform.ts";
+
 // One-command local launch. Idempotent: every step is skipped when it is already done.
 //   tunnel:  reused while its process is alive, otherwise started in the background
 //   env:     PUBLIC_URL in the env file follows the tunnel address
 //   stack:   started if down, restarted only when the env file changed (or with --restart)
 //   webhook: registered only when the tunnel address changed
-// Only orchestrates the tasks from deno.json (dev:tunnel, dev:stack:down, dev:up, dev:webhook): commands and flags live there.
+// Orchestrates user-facing tasks from deno.json and picks process commands from the matching platform config.
 // Usage: deno task dev:start [--restart] [--no-webhook]
 
 const ENV_FILE = "supabase/functions/.env";
 const STATE_DIR = "supabase/.temp";
 const TUNNEL_LOG = `${STATE_DIR}/tunnel.log`;
+const TUNNEL_ERROR_LOG = `${STATE_DIR}/tunnel-error.log`;
 const WEBHOOK_STATE = `${STATE_DIR}/webhook-url`;
 const API_URL = "http://127.0.0.1:54321";
 // "api.trycloudflare.com" shows up in cloudflared error messages, it is not the tunnel address
 const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/g;
-const TUNNEL_PROCESS = "cloudflared tunnel --url";
 const TUNNEL_TIMEOUT_MS = 30_000;
 const WEBHOOK_ATTEMPTS = 15;
 const WEBHOOK_RETRY_DELAY_MS = 3_000;
@@ -23,12 +29,24 @@ const skipWebhook = Deno.args.includes("--no-webhook");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function runTask(task: string): Promise<void> {
-  const { code } = await new Deno.Command("deno", {
-    args: ["task", task],
-    stdout: "inherit",
-    stderr: "inherit",
-  }).output();
+async function runTaskExitCode(
+  task: string,
+  quiet = false,
+  config?: string,
+): Promise<number> {
+  const args = ["task"];
+  if (config) args.push("--config", config);
+  args.push(task);
+  const child = new Deno.Command("deno", {
+    args,
+    stdout: quiet ? "null" : "inherit",
+    stderr: quiet ? "null" : "inherit",
+  }).spawn();
+  return (await child.status).code;
+}
+
+async function runTask(task: string, config?: string): Promise<void> {
+  const code = await runTaskExitCode(task, false, config);
   if (code !== 0) {
     throw new Error(`Task "${task}" exited with code ${code}`);
   }
@@ -44,24 +62,30 @@ async function readIfExists(file: string): Promise<string | null> {
 }
 
 async function isTunnelRunning(): Promise<boolean> {
-  const { code } = await new Deno.Command("pgrep", {
-    args: ["-f", TUNNEL_PROCESS],
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  return code === 0;
+  const config = platformConfigPath(Deno.build.os);
+  const taskName = platformTaskName("tunnel-probe");
+  const exitCode = await runTaskExitCode(taskName, true, config);
+  return tunnelProbeIsRunning(exitCode);
+}
+
+async function readTunnelLog(): Promise<string> {
+  const [stdout, stderr] = await Promise.all([
+    readIfExists(TUNNEL_LOG),
+    readIfExists(TUNNEL_ERROR_LOG),
+  ]);
+  return [stdout, stderr].filter(Boolean).join("\n");
 }
 
 async function readTunnelUrl(): Promise<string | null> {
-  const log = await readIfExists(TUNNEL_LOG);
-  return log?.match(TUNNEL_URL)?.at(-1) ?? null;
+  return (await readTunnelLog()).match(TUNNEL_URL)?.at(-1) ?? null;
 }
 
-// The tunnel runs detached (nohup, output in a log file) so it survives this script and a closed terminal
+// The platform-specific task detaches the tunnel and writes both output streams to logs.
 async function startTunnel(): Promise<string> {
-  await new Deno.Command("sh", {
-    args: ["-c", `nohup deno task dev:tunnel > "${TUNNEL_LOG}" 2>&1 &`],
-  }).output();
+  await runTask(
+    platformTaskName("tunnel-start"),
+    platformConfigPath(Deno.build.os),
+  );
 
   const deadline = Date.now() + TUNNEL_TIMEOUT_MS;
   while (Date.now() < deadline) {
@@ -69,7 +93,7 @@ async function startTunnel(): Promise<string> {
     const url = await readTunnelUrl();
     if (url) return url;
     if (!(await isTunnelRunning())) {
-      const tail = ((await readIfExists(TUNNEL_LOG)) ?? "")
+      const tail = (await readTunnelLog())
         .trim()
         .split("\n")
         .slice(-3)
@@ -123,8 +147,8 @@ async function registerWebhook(): Promise<void> {
         console.log(`    registered: ${body.webhookUrl}`);
         return;
       }
-      lastError =
-        body?.result?.description ?? body?.message ?? "unexpected response";
+      lastError = body?.result?.description ?? body?.message ??
+        "unexpected response";
     } catch (error) {
       lastError = String(error);
     }

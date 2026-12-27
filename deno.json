@@ -1,8 +1,8 @@
 {
   "tasks": {
     "dev:start": {
-      "description": "Full launch, safe to repeat: reuses a running tunnel, restarts the stack only when needed, registers the webhook only for a new tunnel address (flags: --restart, --no-webhook)",
-      "command": "deno run --allow-run=deno,sh,pgrep --allow-read=supabase/functions/.env,supabase/.temp --allow-write=supabase/functions/.env,supabase/.temp --allow-net=127.0.0.1 scripts/dev.ts"
+      "description": "Full Windows/Linux launch, safe to repeat: reuses a running tunnel, restarts the stack only when needed, registers the webhook only for a new tunnel address (flags: --restart, --no-webhook)",
+      "command": "deno run --allow-run=deno --allow-read=supabase/functions/.env,supabase/.temp --allow-write=supabase/functions/.env,supabase/.temp --allow-net=127.0.0.1 scripts/dev.ts"
     },
     "dev:up": {
       "description": "Start the minimal local Supabase stack (db, kong, edge runtime, studio, logs); env comes from supabase/functions/.env",
@@ -25,8 +25,8 @@
       "command": "cloudflared tunnel --url http://127.0.0.1:54321"
     },
     "dev:tunnel:stop": {
-      "description": "Stop the background Cloudflare tunnel",
-      "command": "powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cloudflared.exe' -and $_.CommandLine -like '*cloudflared tunnel --url http://127.0.0.1:54321*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\""
+      "description": "Stop the background Cloudflare tunnel on Windows or Linux",
+      "command": "deno run --allow-run=deno scripts/platform-task.ts tunnel-stop"
     },
     "dev:webhook": {
       "description": "Register the tunnel address as the Telegram webhook (set-webhook function)",

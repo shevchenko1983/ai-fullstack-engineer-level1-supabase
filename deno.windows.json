@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "platform:tunnel:probe": {
+      "description": "Internal Windows tunnel process probe",
+      "command": "powershell -NoProfile -Command \"if (Get-CimInstance Win32_Process | Where-Object -Property Name -EQ -Value 'cloudflared.exe' | Where-Object -Property CommandLine -Like -Value '*tunnel --url http://127.0.0.1:54321*') { exit 0 } else { exit 1 }\""
+    },
+    "platform:tunnel:start": {
+      "description": "Internal Windows detached tunnel launch",
+      "command": "powershell -NoProfile -Command \"Start-Process -FilePath 'deno' -ArgumentList @('task','dev:tunnel') -RedirectStandardOutput 'supabase/.temp/tunnel.log' -RedirectStandardError 'supabase/.temp/tunnel-error.log' -WindowStyle Hidden\""
+    },
+    "platform:tunnel:stop": {
+      "description": "Internal Windows tunnel stop",
+      "command": "powershell -NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"Name = 'cloudflared.exe'\\\" | Where-Object -Property CommandLine -Like -Value '*tunnel --url http://127.0.0.1:54321*' | Invoke-CimMethod -MethodName Terminate\""
+    }
+  }
+}
