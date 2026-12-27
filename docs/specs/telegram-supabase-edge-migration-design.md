@@ -7,7 +7,7 @@ Move the existing Telegram bot from Node.js/Hono to TypeScript running in Supaba
 - Remove Hono and the Node HTTP server from the bot runtime.
 - Move bot modules from `.mjs` to TypeScript modules that run in Supabase Edge Runtime (Deno).
 - Keep `/start`, `/convert`, `/weather`, `/joke`, and `/dog` behavior and response fallbacks.
-- Create a Telegram webhook Edge Function and a separately protected webhook-registration Edge Function.
+- Create a Telegram webhook Edge Function and a separate webhook-registration Edge Function.
 - Configure local Supabase CLI startup with only the services required to serve Edge Functions; do not introduce database use.
 - Add Deno tasks with descriptions for starting/stopping local Supabase, opening a Cloudflare tunnel, registering the webhook, and serving functions with hot reload.
 - Prepare configuration for a future Cloudflare HTTPS URL without inventing or hardcoding that URL.
@@ -26,28 +26,30 @@ Move the existing Telegram bot from Node.js/Hono to TypeScript running in Supaba
 3. Add a Supabase database-backed worker: rejected because the existing bot has no persistent state or database dependency.
 
 ## Architecture
-- `telegram-webhook` is the public Telegram ingress. It validates `x-telegram-bot-api-secret-token`, parses updates, and calls shared bot handling code that dispatches the existing use cases, presents results, and replies through the Telegram Bot API.
-- `set-webhook` is a separate operator function that registers the configured HTTPS webhook URL and Telegram secret token. It is safe to invoke repeatedly: repeated registration of the same URL and settings succeeds without duplicate state or harmful side effects.
-- `set-webhook` requires a separate `TELEGRAM_SETUP_SECRET` in the `x-telegram-setup-secret` header. The function must reject missing or incorrect values before calling Telegram.
-- Shared adapter, application, presenter, and configuration modules live under `supabase/src/` (`adapters`, `application`, `presentation`); `supabase/functions/` contains only the `telegram-webhook` and `set-webhook` Edge Function entrypoints. Each `index.ts` exports a default `{ fetch: withSupabase({ auth: "none" }, handler) }` Edge Function. The handlers enforce Telegram/setup secret headers themselves before other work; they do not use Supabase database operations or persist bot state.
-- Pin the runtime types import to `jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts` and `withSupabase` to `jsr:@supabase/server@1.10.0`, the versions resolved from the supplied example during implementation planning. Use `auth: "none"` because Telegram and the local registration script do not send Supabase publishable/secret API keys; custom Telegram secret headers remain mandatory.
+- `telegram-webhook` is the public Telegram ingress. It validates `x-telegram-bot-api-secret-token`, parses updates, and calls shared bot handling code that dispatches the existing use cases, presents results, and replies through the Telegram Bot API. Telegram normally sends POST requests, but the handler does not explicitly check the HTTP method.
+- `set-webhook` is publicly callable with `auth: "none"` and no additional authentication. It constructs the callback as `${PUBLIC_URL}/functions/v1/telegram-webhook`; the request cannot override it. On success it logs and returns the callback URL and Telegram result as `{ webhookUrl, result }`. Errors thrown by the adapter are not caught in the Edge Function handler.
+- Shared adapter, application, presenter, and configuration modules live under `supabase/src/` (`adapters`, `application`, `presentation`); `supabase/functions/` contains only the `telegram-webhook` and `set-webhook` Edge Function entrypoints. Each `index.ts` exports a default `{ fetch: withSupabase({ auth: "none" }, handler) }` Edge Function. `telegram-webhook` enforces Telegram's secret header before other work; `set-webhook` is publicly callable and uses only the configured callback URL, never a URL from the request. They do not use Supabase database operations or persist bot state.
+- Pin the runtime types import to `jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts` and `withSupabase` to `jsr:@supabase/server@1.10.0`, the versions resolved from the supplied example during implementation planning. Use `auth: "none"` because Telegram and the local registration script do not send Supabase publishable/secret API keys; `telegram-webhook` still requires Telegram's secret header.
 - Local runtime path: Telegram → Cloudflare HTTPS tunnel → local Supabase Edge Function gateway → `telegram-webhook` → shared bot handler → use case/provider adapter → Telegram Bot API.
 - The configured project URL is the remote Supabase project address. Local execution uses the local Supabase gateway URL. Neither value is treated as a secret.
 
 ## Configuration and security
-- Keep `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_SETUP_SECRET` out of source control and logs. Provide only empty placeholders in the example env file and ensure local env files are ignored.
-- Keep `TELEGRAM_WEBHOOK_URL` configurable; it will be populated with the Cloudflare HTTPS tunnel URL when one exists. Function paths are composed explicitly and validated as HTTPS for Telegram registration.
+- Keep `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` out of source control and logs. Provide only empty placeholders in the example env file and ensure local env files are ignored.
+- Keep `PUBLIC_URL` configurable as the environment-specific HTTPS origin without a trailing slash; local development sets it to the Cloudflare tunnel hostname and production uses the Supabase project origin. `set-webhook` appends `/functions/v1/telegram-webhook`, and the Telegram adapter validates the resulting callback.
 - The webhook function authenticates Telegram updates using its secret header. Its platform JWT setting must permit Telegram to call it, so Telegram-secret validation is mandatory.
-- `set-webhook` requires `TELEGRAM_SETUP_SECRET` in `x-telegram-setup-secret`; the Telegram token is never returned or logged.
+- `set-webhook` never accepts a callback URL from the request. It logs/returns the callback URL and Telegram API result; bot token and Telegram secret are not returned or logged.
 - Tests use mocked fetch responses for Telegram and external provider calls.
 
 ## Supabase and Deno workflow
-Create `deno.json` tasks with a `description` on each task:
-- `supabase:start` — start local Supabase with unneeded services excluded/disabled.
-- `supabase:stop` — stop the local stack.
-- `cloudflare:tunnel` — expose the local Supabase function gateway on the configured local port using `cloudflared`.
-- `telegram:webhook:register` — invoke the protected local setup function using the configured tunnel URL.
-- `functions:serve` — serve Edge Functions with hot reload and local environment values.
+The current `deno.json` defines local tasks with a `description` on each task:
+- `dev:start` — orchestrate the tunnel, local stack, environment URL update, and webhook registration.
+- `dev:up` — start the minimal local Supabase stack.
+- `dev:stack:down` — stop the stack while preserving volumes.
+- `dev:down` — stop the stack and tunnel.
+- `dev:reset` — stop the stack and remove local volumes.
+- `dev:tunnel` / `dev:tunnel:stop` — start or stop the local Cloudflare tunnel.
+- `dev:webhook` — invoke the local registration function.
+- `dev:fn` / `dev:fn:debug` — serve Edge Functions locally, optionally with a debugger.
 
 The local CLI configuration must be checked against the installed Supabase CLI's supported service exclusions before execution. Do not start a DB or other services solely because a default config enables them.
 
@@ -63,7 +65,7 @@ The local CLI configuration must be checked against the installed Supabase CLI's
 ## Acceptance criteria
 - No Hono import, Hono server startup, or Hono runtime dependency remains in the bot path.
 - Every bot source module uses TypeScript and runs under Supabase Edge Runtime.
-- Both Edge Functions exist and use `jsr:@supabase/server@1.10.0` `withSupabase` with `auth: "none"`; webhook rejects missing/wrong Telegram secret and setup rejects unauthorized callers.
+- Both Edge Functions exist and use `jsr:@supabase/server@1.10.0` `withSupabase` with `auth: "none"`; Telegram webhook rejects a missing/wrong Telegram secret, and registration only uses the configured callback URL.
 - Existing command paths and fallback responses are covered by tests.
 - All five requested Deno tasks have descriptions and use the local Supabase/Cloudflare workflow.
 - Both Edge Functions are deployed to remote project ref `whemrtubapyowajograx` using Supabase CLI; no live Telegram webhook is registered.

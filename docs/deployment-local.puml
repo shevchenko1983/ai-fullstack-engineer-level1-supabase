@@ -19,7 +19,7 @@ node "Developer workstation" as workstation {
     component "Shared use cases, presenter\nand external API adapters" as app
   }
   component "Deno tasks\nstart / stop / serve / register" as tasks
-  component "Configuration\nTELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,\nTELEGRAM_SETUP_SECRET, TELEGRAM_WEBHOOK_URL" as config
+  component "Configuration\nTELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,\nPUBLIC_URL" as config
 }
 cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
 
@@ -31,9 +31,9 @@ gateway --> webhook : Route request
 webhook --> app : Validate and process update
 app --> telegramApi : sendMessage / sendPhoto
 app --> externalApis : HTTPS API requests
-setup --> telegramApi : setWebhook(TELEGRAM_WEBHOOK_URL)
+setup --> telegramApi : setWebhook(PUBLIC_URL + /functions/v1/telegram-webhook)
 config --> webhook : Telegram secret
-config --> setup : Setup secret + HTTPS callback
+config --> setup : Configured HTTPS callback
 
 note right of supabase
 The CLI keeps PostgreSQL as local infrastructure because it cannot be excluded

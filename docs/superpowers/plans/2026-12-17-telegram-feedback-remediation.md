@@ -1,5 +1,7 @@
 # Telegram Bot Feedback Remediation Implementation Plan
 
+> **Superseded historical plan:** This describes the former Node/Hono/Render runtime and is retained as an archive only. Current runtime behavior is documented in `docs/telegram-bot.md` and the source under `supabase/`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Resolve every item in the Telegram bot feedback while keeping runtime behavior, documentation, tests, and deployment configuration consistent.

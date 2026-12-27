@@ -23,7 +23,7 @@
 - `telegram-webhook` проверяет заголовок `x-telegram-bot-api-secret-token` против `TELEGRAM_WEBHOOK_SECRET`; запросы без верного секрета должны завершаться `401` до внешних вызовов.
 - `set-webhook` публично доступен, но не принимает callback URL из запроса: он строит callback из `PUBLIC_URL`, добавляя `/functions/v1/telegram-webhook`. Повторные вызовы могут повторно отправить ту же регистрацию в Telegram.
 - Оба Edge Function endpoint используют `verify_jwt = false`; `telegram-webhook` проверяет Telegram secret header, а `set-webhook` регистрирует callback, построенный из `PUBLIC_URL`.
-- `PUBLIC_URL` должен быть HTTPS origin без пути, query или fragment; до вызова Telegram API проверь его формат.
+- `PUBLIC_URL` должен быть HTTPS origin без завершающего `/`, пути, query или fragment; `set-webhook` добавляет путь функции шаблонной строкой.
 - Секреты находятся только в локальном `.env.local` или Supabase secrets, а не в `.env.example`, коде, логах или Git. Не читай и не раскрывай значения env-файлов.
 - `set-webhook` безопасен для повторного вызова: не создаёт локальное состояние и повторно отправляет ту же конфигурацию Telegram.
 

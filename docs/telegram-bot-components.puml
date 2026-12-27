@@ -26,15 +26,14 @@ System_Ext(dogCeo, "Dog CEO API", "Случайный URL изображения
 
 Container_Boundary(bot, "Supabase Edge Functions · Deno 2") {
   Boundary(presentationLayer, "PRESENTATION · HTTP + ROUTING", "Layer") {
-    Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Принимает POST update; Supabase JWT verification отключена, Telegram secret header обязателен")
+    Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Ожидает Telegram POST; явной проверки HTTP-метода нет, Telegram secret header обязателен")
     Component(webhookHandler, "telegramWebhookHandler", "Request handler", "Проверяет x-telegram-bot-api-secret-token и вызывает общий обработчик")
-    Component(setupEntry, "set-webhook/index.ts", "Edge Function entrypoint", "Принимает защищённый вызов для регистрации webhook")
-    Component(setupHandler, "setWebhookHandler", "Request handler", "Проверяет x-telegram-setup-secret и валидирует HTTPS callback")
+    Component(setupEntry, "set-webhook/index.ts", "Edge Function · auth none", "Публично регистрирует callback из PUBLIC_URL; возвращает URL и результат Telegram")
     Component(presenter, "telegramResponsePresenter", "Presenter", "Преобразует outcomes use case в текстовое или фото payload")
   }
 
   Boundary(configLayer, "CONFIGURATION + SHARED HANDLER", "Layer") {
-    Component(config, "config.ts", "Deno env", "TELEGRAM_* secrets, TELEGRAM_WEBHOOK_URL, SUPABASE_PROJECT_URL")
+    Component(config, "config.ts", "Deno env", "TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, PUBLIC_URL")
     Component(updateHandler, "handleTelegramUpdate", "Shared handler", "Роутит Telegram command к use case и доставляет результат/fallback")
   }
 
@@ -66,9 +65,8 @@ Rel(supabaseProject, setupEntry, "Hosts Edge Function")
 Rel(webhookEntry, webhookHandler, "Delegates Request")
 Rel(webhookHandler, config, "Reads Telegram webhook secret")
 Rel(webhookHandler, updateHandler, "Passes validated update")
-Rel(setupEntry, setupHandler, "Delegates Request")
-Rel(setupHandler, config, "Reads setup secret and callback URL")
-Rel(setupHandler, telegramApiClient, "Registers callback")
+Rel(setupEntry, config, "Reads configured callback URL")
+Rel(setupEntry, telegramApiClient, "Registers callback")
 Rel(updateHandler, startUseCase, "Command /start")
 Rel(updateHandler, convertCurrencyUseCase, "Command /convert")
 Rel(updateHandler, getWeatherUseCase, "Command /weather")

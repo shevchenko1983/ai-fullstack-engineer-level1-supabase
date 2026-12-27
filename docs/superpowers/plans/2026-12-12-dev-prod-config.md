@@ -1,5 +1,7 @@
 # Dev and production configuration Implementation Plan
 
+> **Superseded historical plan:** This describes the former Node/Render configuration and is retained as an archive only. Current runtime configuration is documented in `docs/telegram-bot.md` and the source under `supabase/`.
+
 > **For agentic workers:** Follow the requested TDD workflow: add focused config tests, verify the expected failures, then implement the environment selection and verify the full suite.
 
 **Goal:** Select the webhook URL source by `NODE_ENV`: local development uses a hardcoded Cloudflare Tunnel URL, while every non-development environment uses the host-provided `PUBLIC_URL`.

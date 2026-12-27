@@ -1,10 +1,12 @@
 # Telegram Supabase Edge Migration Implementation Plan
 
+> **Superseded historical plan:** This records the migration plan, not the current runtime contract. Use `docs/telegram-bot.md` and the source under `supabase/` for current behavior.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Migrate the stateless Telegram bot from Node/Hono `.mjs` code to TypeScript Supabase Edge Functions, with a Deno-task local workflow and Cloudflare Tunnel support.
 
-**Architecture:** Keep the existing application/use-case/presenter/adapters split under `supabase/functions/_shared`. `telegram-webhook/index.ts` validates Telegram's secret header and delegates to a shared update handler; `set-webhook/index.ts` validates `x-telegram-setup-secret` and registers the configured HTTPS endpoint with Telegram. Supabase is used as the Edge Runtime/API gateway only; no database or Supabase client is introduced.
+**Architecture:** Shared application/use-case/presenter/adapters live under `supabase/src`. `telegram-webhook/index.ts` validates Telegram's secret header and delegates to shared update handling; `set-webhook/index.ts` validates the configured HTTPS callback and registers it with Telegram. The registration request does not accept a URL from callers. Supabase Edge Runtime provides the gateway; the bot does not persist data.
 
 **Tech Stack:** Deno 2, TypeScript, Supabase CLI Edge Runtime, Cloudflare `cloudflared`, Deno built-in test runner, native `fetch` (injected where tests need a stub).
 
@@ -13,8 +15,8 @@
 ## Global Constraints
 
 - Preserve `/start`, `/convert`, `/weather`, `/joke`, and `/dog` behavior, response wording, and delivery fallbacks.
-- Keep `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_SETUP_SECRET` outside source control and logs; `.env.example` contains empty secret values only.
-- Validate `x-telegram-bot-api-secret-token` on every Telegram webhook request and `x-telegram-setup-secret` on every `set-webhook` request.
+- Keep `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` outside source control and logs; `.env.example` contains empty secret values only.
+- Validate `x-telegram-bot-api-secret-token` on every Telegram webhook request. `set-webhook` uses only the configured callback URL and accepts no caller-supplied URL.
 - `set-webhook` is idempotent and rejects a missing, invalid, or non-HTTPS webhook URL before making a Telegram request.
 - `deno.json` tasks each have a `description`; requested tasks: start/stop Supabase, open Cloudflare tunnel, register webhook, and serve functions with hot reload.
 - Remote Supabase URL: `https://whemrtubapyowajograx.supabase.co`. Do not deploy or register a live Telegram webhook as part of this migration.
@@ -26,7 +28,7 @@
 ## Review Focus
 
 - Missing/wrong Telegram secret → `telegram-webhook` returns `401` and performs no provider or Telegram API calls.
-- Missing/wrong setup secret → `set-webhook` returns `401` and makes no Telegram API call.
+- Invalid/missing configured URL → `set-webhook` returns `400` and makes no Telegram API call; requests cannot override the configured URL.
 - Bad JSON, absent message/chat/text, unknown command → preserve current `400`/acknowledged-ignore/command-list behavior as appropriate.
 - Cloudflare URL absent, malformed, or HTTP → registration fails before contacting Telegram; no secret is embedded in the resulting URL or logs.
 - Telegram response rejection/network failure → preserve fallback delivery; if both result and fallback delivery fail, return `502` without logging credentials or update contents.
@@ -82,7 +84,7 @@
 - Test: corresponding `tests/*.test.ts`
 
 **Interfaces:**
-- `config` exposes `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_SETUP_SECRET`, `TELEGRAM_WEBHOOK_URL`, and `SUPABASE_PROJECT_URL` from Deno environment variables; required secrets are validated at the function boundary.
+- `config` exposes `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `PUBLIC_URL` from Deno environment variables; required values are validated at the function boundary.
 - Use cases keep their current `.execute(...)` inputs and return discriminated structured outcomes.
 - `telegramApiClient` exposes `sendMessage(chatId, text)`, `sendPhoto(chatId, photoUrl)`, and `setWebhook(webhookUrl)` using an injectable fetch implementation for tests.
 - `telegramResponsePresenter.present(outcome)` returns a typed Telegram text/photo payload with optional fallback text.
@@ -146,20 +148,20 @@
 - Modify: `supabase/config.toml` (JWT setting for `set-webhook`, if required by the local CLI invocation)
 
 **Interfaces:**
-- `POST /functions/v1/set-webhook` requires `x-telegram-setup-secret` equal to `TELEGRAM_SETUP_SECRET`.
+- `POST /functions/v1/set-webhook` requires no custom secret header and only registers the configured HTTPS callback URL.
 - Successful request calls Telegram `setWebhook` with the configured HTTPS URL ending in `/functions/v1/telegram-webhook`, `TELEGRAM_WEBHOOK_SECRET`, and allowed updates `message`.
 - Repeated calls with the same configuration are successful and make the same registration request; no additional persistent state is created.
 
 - [ ] **Step 1: Write tests for auth, URL validation, Telegram errors, and repeat calls**
 
-  Assert unauthorized calls do not call Telegram; non-HTTPS/missing URL does not call Telegram; valid calls pass the expected Telegram payload; two valid calls both succeed; Telegram/network rejection returns a safe failure response.
+  Assert non-HTTPS/missing URL does not call Telegram; requests without custom auth headers can register the configured callback; valid calls pass the expected Telegram payload; two valid calls both succeed; Telegram/network rejection returns a safe failure response.
 - [ ] **Step 2: Run the targeted test and confirm it fails before implementation**
 
   Run: `deno test --allow-env --allow-net tests/set-webhook.test.ts`
   Expected: FAIL because the function handler is not implemented.
 - [ ] **Step 3: Implement `set-webhook`**
 
-  Check the setup secret before reading/using Telegram credentials, validate HTTPS, and never return or log secrets. Do not persist registration state; Telegram's `setWebhook` operation is the idempotent external action.
+  Validate the configured HTTPS URL before using Telegram credentials, never return or log secrets, and do not accept callback URLs from the request. Do not persist registration state; Telegram's `setWebhook` operation is the idempotent external action.
 - [ ] **Step 4: Run targeted test and type-check**
 
   Run: `deno test --allow-env --allow-net tests/set-webhook.test.ts`
@@ -181,8 +183,7 @@
 
 **Interfaces:**
 - Deno tasks (each with `description`): `supabase:start`, `supabase:stop`, `cloudflare:tunnel`, `telegram:webhook:register`, and `functions:serve`, plus `test` and `check`.
-- `TELEGRAM_WEBHOOK_URL` is the complete HTTPS callback URL: `<Cloudflare tunnel>/functions/v1/telegram-webhook`. `scripts/register-webhook.ts` posts to the local `set-webhook` function with `x-telegram-setup-secret`; it never includes secrets in output.
-- `SUPABASE_PROJECT_URL=https://whemrtubapyowajograx.supabase.co` identifies the remote project; local function calls use the local Supabase gateway URL instead.
+- `PUBLIC_URL` is the environment-specific HTTPS origin (`<Cloudflare tunnel>` locally); `set-webhook` appends `/functions/v1/telegram-webhook` before registering it. `scripts/register-webhook.ts` posts to the local `set-webhook` function without custom authentication.
 
 - [ ] **Step 1: Inspect installed Supabase CLI help for local service exclusions and serve options**
 
@@ -190,7 +191,7 @@
   Expected: record supported exclusion/serve flags; do not start the stack yet.
 - [ ] **Step 2: Add minimal local config and environment examples**
 
-  Keep Edge Runtime enabled, disable services not required by the bot, and put blank `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_SETUP_SECRET` placeholders in `.env.example`. Replace Node-only `PORT`/`PUBLIC_URL` settings with `TELEGRAM_WEBHOOK_URL` and `SUPABASE_PROJECT_URL`. Ensure the local env file used by tasks is ignored.
+  Keep Edge Runtime enabled, disable services not required by the bot, and put blank `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` placeholders in `.env.example`. Keep `PUBLIC_URL` as the environment-specific HTTPS origin; append the callback path in code. Ensure the local env file used by tasks is ignored.
 - [ ] **Step 3: Add described Deno tasks and safe registration script**
 
   Task behavior: `supabase:start` starts the configured minimal local stack; `supabase:stop` stops it; `cloudflare:tunnel` exposes the local Supabase function gateway port; `telegram:webhook:register` runs the registration script; `functions:serve` serves functions with hot reload and local env; `test` and `check` run the Deno verification commands.
