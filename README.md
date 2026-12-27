@@ -5,7 +5,7 @@ Stateless Telegram-бот на TypeScript/Deno. Telegram webhook обрабат�
 ## Быстрый старт
 
 1. Установи Deno 2, Supabase CLI, Docker и `cloudflared`.
-2. Скопируй `supabase/functions/.env.example` в `supabase/functions/.env` и заполни секреты. `PUBLIC_URL` — HTTPS origin без завершающего `/`; код добавит путь `/functions/v1/telegram-webhook`.
+2. Скопируй `supabase/functions/.env.example` в `supabase/functions/.env` и заполни все обязательные переменные. При загрузке обе Edge Functions вызывают `validateConfig(config)`: без `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` или корректного `PUBLIC_URL` функция не запустится. `PUBLIC_URL` — HTTPS origin без завершающего `/`; код добавит путь `/functions/v1/telegram-webhook`.
 3. Запусти `deno task dev:up`, затем `deno task dev:fn`.
 4. В отдельном терминале запусти `deno task dev:tunnel`, а после обновления `PUBLIC_URL` выполни `deno task dev:webhook`.
 

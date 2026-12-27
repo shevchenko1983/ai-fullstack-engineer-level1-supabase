@@ -1,7 +1,9 @@
 import "jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@1.10.0";
-import { config } from "../../src/config.ts";
+import { config, validateConfig } from "../../src/config.ts";
 import { telegramApiClient } from "../../src/adapters/telegram-api-client.ts";
+
+validateConfig(config);
 
 export default {
   fetch: withSupabase(

@@ -35,7 +35,7 @@ Move the existing Telegram bot from Node.js/Hono to TypeScript running in Supaba
 
 ## Configuration and security
 - Keep `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` out of source control and logs. Provide only empty placeholders in the example env file and ensure local env files are ignored.
-- Keep `PUBLIC_URL` configurable as the environment-specific HTTPS origin without a trailing slash; local development sets it to the Cloudflare tunnel hostname and production uses the Supabase project origin. `set-webhook` appends `/functions/v1/telegram-webhook`, and the Telegram adapter validates the resulting callback.
+- Keep `PUBLIC_URL` configurable as the environment-specific HTTPS origin without a trailing slash; local development sets it to the Cloudflare tunnel hostname and production uses the Supabase project origin. Both Edge Function entrypoints call `validateConfig(config)` during module initialization, so missing required variables or a malformed `PUBLIC_URL` prevent the function from starting. `set-webhook` appends `/functions/v1/telegram-webhook`, and the Telegram adapter validates the resulting callback.
 - The webhook function authenticates Telegram updates using its secret header. Its platform JWT setting must permit Telegram to call it, so Telegram-secret validation is mandatory.
 - `set-webhook` never accepts a callback URL from the request. It logs/returns the callback URL and Telegram API result; bot token and Telegram secret are not returned or logged.
 - Tests use mocked fetch responses for Telegram and external provider calls.

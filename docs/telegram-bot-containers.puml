@@ -14,22 +14,20 @@ System_Ext(jokeApi, "JokeAPI", "Шутки с safe-mode")
 System_Ext(dogCeo, "Dog CEO API", "Случайные фото собак")
 
 System_Boundary(bot, "Telegram-бот") {
-  Container(webhook, "telegram-webhook", "Supabase Edge Function · TypeScript", "Проверяет Telegram secret, маршрутизирует команды, вызывает use case'ы и доставляет ответы")
-  Container(setup, "set-webhook", "Supabase Edge Function · TypeScript", "Защищённо и повторяемо регистрирует webhook в Telegram")
-  Container(shared, "Shared application modules", "Deno TypeScript", "Use cases, presenter и адаптеры внешних API; без состояния")
+  Container(webhook, "telegram-webhook", "Supabase Edge Function · TypeScript", "Проверяет Telegram secret, маршрутизирует команды, вызывает встроенные TypeScript-модули и доставляет ответы")
+  Container(setup, "set-webhook", "Supabase Edge Function · TypeScript", "Публично и повторяемо регистрирует webhook в Telegram")
 }
 
 Rel(user, telegram, "Отправляет команды", "Telegram")
 Rel(telegram, cloudflare, "Локальный webhook ingress", "HTTPS")
 Rel(cloudflare, webhook, "POST /functions/v1/telegram-webhook")
 Rel(telegram, webhook, "Hosted webhook ingress", "HTTPS")
-Rel(webhook, shared, "Обрабатывает update")
 Rel(setup, telegram, "setWebhook", "HTTPS")
 Rel(webhook, telegram, "sendMessage, sendPhoto", "HTTPS")
-Rel(shared, frankfurter, "Получает валютный курс", "HTTPS")
-Rel(shared, openMeteo, "Ищет город и получает погоду", "HTTPS")
-Rel(shared, jokeApi, "Получает безопасную шутку", "HTTPS")
-Rel(shared, dogCeo, "Получает URL случайного фото", "HTTPS")
+Rel(webhook, frankfurter, "Получает валютный курс", "HTTPS")
+Rel(webhook, openMeteo, "Ищет город и получает погоду", "HTTPS")
+Rel(webhook, jokeApi, "Получает безопасную шутку", "HTTPS")
+Rel(webhook, dogCeo, "Получает URL случайного фото", "HTTPS")
 
 SHOW_LEGEND()
 @enduml

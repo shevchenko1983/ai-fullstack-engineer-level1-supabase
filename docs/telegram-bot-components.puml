@@ -26,8 +26,8 @@ System_Ext(dogCeo, "Dog CEO API", "Случайный URL изображения
 
 Container_Boundary(bot, "Supabase Edge Functions · Deno 2") {
   Boundary(presentationLayer, "PRESENTATION · HTTP + ROUTING", "Layer") {
-    Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Ожидает Telegram POST; явной проверки HTTP-метода нет, Telegram secret header обязателен")
-    Component(webhookHandler, "telegramWebhookHandler", "Request handler", "Проверяет x-telegram-bot-api-secret-token и вызывает общий обработчик")
+    Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Проверяет x-telegram-bot-api-secret-token до разбора update; явной проверки HTTP-метода нет")
+    Component(webhookHandler, "telegramWebhookHandler", "Telegram update handler", "Маршрутизирует уже распарсенный update и отправляет ответ")
     Component(setupEntry, "set-webhook/index.ts", "Edge Function · auth none", "Публично регистрирует callback из PUBLIC_URL; возвращает URL и результат Telegram")
     Component(presenter, "telegramResponsePresenter", "Presenter", "Преобразует outcomes use case в текстовое или фото payload")
   }
@@ -62,9 +62,8 @@ Rel(telegramBotApi, webhookEntry, "Hosted POST /functions/v1/telegram-webhook", 
 Rel(supabaseProject, webhookEntry, "Hosts Edge Function")
 Rel(supabaseProject, setupEntry, "Hosts Edge Function")
 
-Rel(webhookEntry, webhookHandler, "Delegates Request")
-Rel(webhookHandler, config, "Reads Telegram webhook secret")
-Rel(webhookHandler, updateHandler, "Passes validated update")
+Rel(webhookEntry, config, "Reads and checks Telegram webhook secret")
+Rel(webhookEntry, webhookHandler, "Passes parsed update")
 Rel(setupEntry, config, "Reads configured callback URL")
 Rel(setupEntry, telegramApiClient, "Registers callback")
 Rel(updateHandler, startUseCase, "Command /start")

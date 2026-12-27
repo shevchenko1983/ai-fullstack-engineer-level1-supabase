@@ -8,7 +8,7 @@
 
 - `TELEGRAM_BOT_TOKEN` — токен бота.
 - `TELEGRAM_WEBHOOK_SECRET` — секрет, который Telegram присылает в `x-telegram-bot-api-secret-token`.
-- `PUBLIC_URL` — HTTPS origin текущего окружения без завершающего `/`. Локально это hostname Cloudflare tunnel, в production — URL Supabase-проекта. Код добавляет `/functions/v1/telegram-webhook`.
+- `PUBLIC_URL` — HTTPS origin текущего окружения без завершающего `/`. Локально это hostname Cloudflare tunnel, в production — URL Supabase-проекта. Код добавляет `/functions/v1/telegram-webhook`. Оба Edge Function entrypoint'а вызывают `validateConfig(config)` при загрузке модуля: она проверяет наличие `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `PUBLIC_URL`, а также форму origin. Telegram adapter дополнительно проверяет HTTPS и суффикс пути итогового callback URL.
 
 Не логируй секреты, заголовки авторизации или тело Telegram update. `telegram-webhook` возвращает общие статусы без тела update. Публичный `set-webhook` логирует и возвращает callback URL и результат Telegram API; bot token и Telegram secret не включаются в этот ответ.
 
@@ -62,7 +62,7 @@
 - `/joke [категория]` — безопасная шутка; категории: `Any`, `Misc`, `Programming`, `Dark`, `Pun`, `Spooky`, `Christmas`.
 - `/dog` — случайное фото собаки.
 
-Неизвестная команда и обычный текст показывают список команд. Некорректный ввод и ошибки внешних API получают предусмотренные ответы; при отказе Telegram отправить фото/результат используется текстовый fallback.
+Неизвестная команда и обычный текст показывают список команд. Некорректный ввод и ошибки внешних API получают предусмотренные ответы. Если Telegram не принял фото `/dog` или текстовый результат `/convert`, бот пробует отправить текстовый fallback; у остальных ответов fallback не задан, и ошибка доставки приводит к HTTP 502.
 
 ## Структура
 
