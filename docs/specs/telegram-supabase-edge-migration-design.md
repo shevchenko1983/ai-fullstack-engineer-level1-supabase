@@ -41,13 +41,13 @@ Move the existing Telegram bot from Node.js/Hono to TypeScript running in Supaba
 - Tests use mocked fetch responses for Telegram and external provider calls.
 
 ## Supabase and Deno workflow
-The current `deno.json` defines local tasks with a `description` on each task:
-- `dev:start` — orchestrate the tunnel, local stack, environment URL update, and webhook registration.
+The root `deno.json` defines user-facing local tasks with a `description` on each task. Platform-specific task definitions are kept in `deno.windows.json` and `deno.linux.json`; both configs use the same internal task names and the dispatcher selects a config by OS:
+- `dev:start` — orchestrate the tunnel, local stack, environment URL update, and webhook registration on Windows or Linux.
 - `dev:up` — start the minimal local Supabase stack.
 - `dev:stack:down` — stop the stack while preserving volumes.
 - `dev:down` — stop the stack and tunnel.
 - `dev:reset` — stop the stack and remove local volumes.
-- `dev:tunnel` / `dev:tunnel:stop` — start or stop the local Cloudflare tunnel.
+- `dev:tunnel` / `dev:tunnel:stop` — start or stop the local Cloudflare tunnel; stop uses the same Windows/Linux config dispatcher.
 - `dev:webhook` — invoke the local registration function.
 - `dev:fn` / `dev:fn:debug` — serve Edge Functions locally, optionally with a debugger.
 

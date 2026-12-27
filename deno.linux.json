@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "platform:tunnel:probe": {
+      "description": "Internal Linux tunnel process probe",
+      "command": "pgrep -f '[c]loudflared tunnel --url http://127.0.0.1:54321'"
+    },
+    "platform:tunnel:start": {
+      "description": "Internal Linux detached tunnel launch",
+      "command": "sh -c \"nohup deno task dev:tunnel > supabase/.temp/tunnel.log 2>supabase/.temp/tunnel-error.log &\""
+    },
+    "platform:tunnel:stop": {
+      "description": "Internal Linux tunnel stop",
+      "command": "sh -c \"pkill -f '[c]loudflared tunnel --url http://127.0.0.1:54321' || true\""
+    }
+  }
+}

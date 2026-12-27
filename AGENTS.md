@@ -4,7 +4,7 @@
 
 Это stateless Telegram-бот на Deno 2 и Supabase Edge Functions. `supabase/functions/telegram-webhook/index.ts` принимает Telegram updates; `supabase/functions/set-webhook/index.ts` регистрирует callback в Telegram; `supabase/functions/health/index.ts` возвращает публичный health status. Данные пользователей и приложения не сохраняются; Supabase Database не используется ботом.
 
-Локальные задачи перечислены в корневом `deno.json`; используй только задачи, которые там определены. Полный порядок запуска находится в `docs/telegram-bot.md`.
+Пользовательские локальные задачи перечислены в корневом `deno.json`; используй только задачи, которые там определены. `dev:start` и `dev:tunnel:stop` используют platform dispatcher для Windows/Linux. Внутренние одинаково названные задачи хранятся отдельно в `deno.windows.json` и `deno.linux.json`; dispatcher выбирает конфиг по `Deno.build.os`. Полный порядок запуска находится в `docs/telegram-bot.md`.
 
 ## Слои и ответственность
 
