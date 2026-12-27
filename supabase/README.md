@@ -2,14 +2,18 @@
 
 This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
 
-Commands flow to run Docker stack for local development:
+Commands flow to run the local Supabase stack and bot development:
+
+The same user-facing Deno task names work on Windows and Linux. `dev:start` and `dev:tunnel:stop` automatically choose the matching internal task definitions from `deno.windows.json` or `deno.linux.json`; `deno task` in the project root lists only the user-facing tasks.
 deno task dev:up - Starts the Supabase local development environment, including Postgres, the API, and the Studio dashboard.
 
-deno task dev:down - Stops the Supabase local development environment.
+deno task dev:down - Stops the local Supabase stack and the background tunnel.
 
 deno task dev:tunnel - Starts a tunnel to your local Supabase instance, allowing you to access it from the internet.
 
-deno task dev:webhook - Starts a webhook server that can receive events from your local Supabase instance.
+deno task dev:tunnel:stop - Stops the background tunnel to `127.0.0.1:54321` on Windows or Linux.
+
+deno task dev:webhook - Calls the local `set-webhook` Edge Function to register the bot's webhook URL with Telegram.
 
 OR:
 deno task dev:start - Starts the Supabase local development environment without rebuilding the Docker images.
