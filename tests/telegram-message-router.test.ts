@@ -1,18 +1,24 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { config } from "../supabase/src/config.ts";
-import telegramWebhook from "../supabase/functions/telegram-webhook/index.ts";
 
+const originalBotToken = config.TELEGRAM_BOT_TOKEN;
 const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
+const originalPublicUrl = config.PUBLIC_URL;
 const originalSupabaseUrl = Deno.env.get("SUPABASE_URL");
 const originalPublishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 const originalSecretKey = Deno.env.get("SUPABASE_SECRET_KEY");
+config.TELEGRAM_BOT_TOKEN = "test-token";
 config.TELEGRAM_WEBHOOK_SECRET = "test-secret";
+config.PUBLIC_URL = "https://test.example.com";
 Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
 Deno.env.set("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
 Deno.env.set("SUPABASE_SECRET_KEY", "sb_secret_test_key");
+const telegramWebhook = (await import("../supabase/functions/telegram-webhook/index.ts")).default;
 after(() => {
+  config.TELEGRAM_BOT_TOKEN = originalBotToken;
   config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;
+  config.PUBLIC_URL = originalPublicUrl;
   if (originalSupabaseUrl === undefined) Deno.env.delete("SUPABASE_URL");
   else Deno.env.set("SUPABASE_URL", originalSupabaseUrl);
   if (originalPublishableKey === undefined) Deno.env.delete("SUPABASE_PUBLISHABLE_KEY");

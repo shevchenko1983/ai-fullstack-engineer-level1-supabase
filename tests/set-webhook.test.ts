@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { config } from "../supabase/src/config.ts";
-import setWebhook from "../supabase/functions/set-webhook/index.ts";
 
 const originalBotToken = config.TELEGRAM_BOT_TOKEN;
 const originalWebhookSecret = config.TELEGRAM_WEBHOOK_SECRET;
@@ -15,6 +14,7 @@ config.PUBLIC_URL = "https://bot.trycloudflare.com";
 Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
 Deno.env.set("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
 Deno.env.set("SUPABASE_SECRET_KEY", "sb_secret_test_key");
+const setWebhook = (await import("../supabase/functions/set-webhook/index.ts")).default;
 after(() => {
   config.TELEGRAM_BOT_TOKEN = originalBotToken;
   config.TELEGRAM_WEBHOOK_SECRET = originalWebhookSecret;

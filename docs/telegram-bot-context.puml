@@ -5,7 +5,8 @@ LAYOUT_LEFT_RIGHT()
 title C4 · Контекст Telegram-бота
 
 Person(user, "Пользователь Telegram", "Отправляет команды и получает ответы")
-System(bot, "Telegram-бот", "Обрабатывает команды, получает данные внешних сервисов и отвечает через Telegram")
+System_Ext(healthClient, "Health check caller", "Оператор или мониторинг проверяет доступность Supabase")
+System(bot, "Telegram-бот", "Обрабатывает команды, отвечает через Telegram и публикует health status")
 System_Ext(telegram, "Telegram Bot API", "Доставляет webhook updates; принимает sendMessage, sendPhoto и setWebhook")
 System_Ext(frankfurter, "Frankfurter", "Предоставляет курсы валют")
 System_Ext(openMeteo, "Open-Meteo", "Ищет города и предоставляет текущую погоду")
@@ -14,6 +15,7 @@ System_Ext(dogCeo, "Dog CEO API", "Предоставляет URL случайн
 
 Rel(user, telegram, "Отправляет команды /start, /convert, /weather, /joke, /dog", "Telegram")
 Rel(telegram, bot, "Передаёт webhook update", "HTTPS")
+Rel(healthClient, bot, "GET /functions/v1/health → 200 {status: ok}", "HTTPS")
 Rel(bot, telegram, "Отправляет текст/фото; регистрирует webhook", "HTTPS")
 Rel(bot, frankfurter, "Запрашивает курс валют", "HTTPS")
 Rel(bot, openMeteo, "Ищет город и запрашивает погоду", "HTTPS")

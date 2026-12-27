@@ -6,6 +6,7 @@ skinparam componentStyle rectangle
 title Deployment · Local Supabase development
 
 actor "Пользователь Telegram" as user
+actor "Health check caller" as healthClient
 node "Telegram platform" as telegram {
   component "Telegram Bot API" as telegramApi
 }
@@ -16,6 +17,7 @@ node "Developer workstation" as workstation {
     component "Supabase Edge Runtime\nDeno 2 · hot reload" as edgeRuntime
     component "telegram-webhook" as webhook
     component "set-webhook" as setup
+    component "health\npublic HTTP 200 {status: ok}" as health
     component "Shared use cases, presenter\nand external API adapters" as app
   }
   component "Deno tasks\nstart / stop / serve / register" as tasks
@@ -26,8 +28,11 @@ cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
 tasks --> supabase : Start/stop/serve
 user --> telegramApi : Commands
 telegramApi --> tunnel : HTTPS webhook
+healthClient --> tunnel : HTTPS GET /functions/v1/health
  tunnel --> gateway : POST /functions/v1/telegram-webhook
-gateway --> webhook : Route request
+ tunnel --> gateway : GET /functions/v1/health
+gateway --> webhook : Route Telegram update
+ gateway --> health : Route health check
 webhook --> app : Validate and process update
 app --> telegramApi : sendMessage / sendPhoto
 app --> externalApis : HTTPS API requests
