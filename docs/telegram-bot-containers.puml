@@ -6,6 +6,7 @@ title C4 · Контейнеры Telegram-бота
 
 Person(user, "Пользователь Telegram")
 System_Ext(telegram, "Telegram Bot API", "Webhook и доставка сообщений/фото")
+System_Ext(healthClient, "Health check caller", "Оператор или мониторинг")
 System_Ext(supabase, "Supabase Edge Runtime", "Deno 2 Edge Functions")
 System_Ext(cloudflare, "Cloudflare Tunnel", "Локальный development HTTPS ingress")
 System_Ext(frankfurter, "Frankfurter", "Курсы валют")
@@ -16,9 +17,11 @@ System_Ext(dogCeo, "Dog CEO API", "Случайные фото собак")
 System_Boundary(bot, "Telegram-бот") {
   Container(webhook, "telegram-webhook", "Supabase Edge Function · TypeScript", "Проверяет Telegram secret, маршрутизирует команды, вызывает встроенные TypeScript-модули и доставляет ответы")
   Container(setup, "set-webhook", "Supabase Edge Function · TypeScript", "Публично и повторяемо регистрирует webhook в Telegram")
+  Container(health, "health", "Supabase Edge Function · TypeScript", "Публично возвращает HTTP 200 и {status: ok}; без секретов и внешних вызовов")
 }
 
 Rel(user, telegram, "Отправляет команды", "Telegram")
+Rel(healthClient, health, "GET /functions/v1/health → 200 {status: ok}", "HTTPS")
 Rel(telegram, cloudflare, "Локальный webhook ingress", "HTTPS")
 Rel(cloudflare, webhook, "POST /functions/v1/telegram-webhook")
 Rel(telegram, webhook, "Hosted webhook ingress", "HTTPS")

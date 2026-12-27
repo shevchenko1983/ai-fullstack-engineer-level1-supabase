@@ -1,6 +1,6 @@
 # Telegram-бот на Supabase Edge Functions
 
-Бот принимает Telegram updates через Supabase Edge Function `telegram-webhook` и отвечает на `/start`, `/convert`, `/weather`, `/joke` и `/dog`. Валюты берутся из Frankfurter, погода — из Open-Meteo, шутки — из JokeAPI, фотографии собак — из Dog CEO API. Бот не хранит данные пользователя и не использует Supabase Database.
+Бот принимает Telegram updates через Supabase Edge Function `telegram-webhook` и отвечает на `/start`, `/convert`, `/weather`, `/joke` и `/dog`. Отдельная публичная Edge Function `health` по `/functions/v1/health` возвращает `{"status":"ok"}` как проверку доступности на Supabase. Валюты берутся из Frankfurter, погода — из Open-Meteo, шутки — из JokeAPI, фотографии собак — из Dog CEO API. Бот не хранит данные пользователя и не использует Supabase Database.
 
 ## Среда и конфигурация
 
@@ -8,7 +8,7 @@
 
 - `TELEGRAM_BOT_TOKEN` — токен бота.
 - `TELEGRAM_WEBHOOK_SECRET` — секрет, который Telegram присылает в `x-telegram-bot-api-secret-token`.
-- `PUBLIC_URL` — HTTPS origin текущего окружения без завершающего `/`. Локально это hostname Cloudflare tunnel, в production — URL Supabase-проекта. Код добавляет `/functions/v1/telegram-webhook`. Оба Edge Function entrypoint'а вызывают `validateConfig(config)` при загрузке модуля: она проверяет наличие `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `PUBLIC_URL`, а также форму origin. Telegram adapter дополнительно проверяет HTTPS и суффикс пути итогового callback URL.
+- `PUBLIC_URL` — HTTPS origin текущего окружения без завершающего `/`. Локально это hostname Cloudflare tunnel, в production — URL Supabase-проекта. Код добавляет `/functions/v1/telegram-webhook`. Entry point'ы `telegram-webhook` и `set-webhook` вызывают `validateConfig(config)` при загрузке модуля: она проверяет наличие `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `PUBLIC_URL`, а также форму origin. Независимая `health` функция эту конфигурацию не читает. Telegram adapter дополнительно проверяет HTTPS и суффикс пути итогового callback URL.
 
 Не логируй секреты, заголовки авторизации или тело Telegram update. `telegram-webhook` возвращает общие статусы без тела update. Публичный `set-webhook` логирует и возвращает callback URL и результат Telegram API; bot token и Telegram secret не включаются в этот ответ.
 
@@ -40,19 +40,21 @@
 
 ## Удалённый деплой Edge Functions
 
-После проверки тестов и типов прямыми командами Deno задеплой обе функции в целевой проект:
+После проверки тестов и типов прямыми командами Deno задеплой все три функции в целевой проект:
 
-- `supabase functions deploy telegram-webhook set-webhook --remote=whemrtubapyowajograx --no-verify-jwt --use-api`
-- `supabase functions list --remote=whemrtubapyowajograx` — проверить, что обе функции появились.
+- `supabase functions deploy telegram-webhook set-webhook health --remote=whemrtubapyowajograx --no-verify-jwt --use-api`
+- `supabase functions list --remote=whemrtubapyowajograx` — проверить, что появились `telegram-webhook`, `set-webhook` и `health`.
 
 Перед использованием проверь, что Telegram-секреты заданы в Supabase Secrets; значения не выводи в терминал, Git или чат. Деплой не регистрирует webhook в Telegram — для этого отдельно нужен реальный Cloudflare HTTPS URL.
 
 ## Edge Functions и безопасность
 
-- Оба `index.ts` экспортируют `fetch` через `withSupabase` из `jsr:@supabase/server@1.10.0` с `auth: "none"`. Supabase gateway JWT-проверка отключена; `telegram-webhook` требует `x-telegram-bot-api-secret-token`.
+- Все три `index.ts` экспортируют `fetch` через `withSupabase` из `jsr:@supabase/server@1.10.0` с `auth: "none"`. Supabase gateway JWT-проверка отключена; `telegram-webhook` требует `x-telegram-bot-api-secret-token`, а `health` не требует секрета.
 - `telegram-webhook` проверяет Telegram secret header, затем разбирает update, запускает use case и отправляет ответ в Telegram. Telegram обычно отправляет POST; код не делает отдельной проверки HTTP-метода.
 - `set-webhook` публично доступен без дополнительной аутентификации. Он формирует callback строкой `${PUBLIC_URL}/functions/v1/telegram-webhook`, не принимает URL из запроса, логирует callback URL и результат Telegram API и возвращает `{ webhookUrl, result }`. Ошибки из адаптера в `index.ts` не перехватываются.
 - Исходящие запросы к Telegram и внешним API выполняются напрямую через `fetch`; тесты используют стабированные ответы и не отправляют реальные сообщения.
+
+`health` отвечает HTTP 200 и JSON `{"status":"ok"}` на запросы любого HTTP-метода. Endpoint не читает конфигурацию бота и не проверяет Telegram или внешние API, поэтому подтверждает только доступность Edge Function в Supabase, а не состояние зависимостей.
 
 ## Команды
 
@@ -72,7 +74,7 @@
 - `supabase/src/application/` — use case'ы команд.
 - `supabase/src/adapters/` — Telegram и внешние API.
 - `supabase/src/config.ts` и `types.ts` — конфигурация и типизированные контракты.
-- `supabase/functions/` — только entrypoints `telegram-webhook` и `set-webhook`.
+- `supabase/functions/` — entrypoints `telegram-webhook`, `set-webhook` и `health`.
 - `tests/*.test.ts` — поведенческие тесты.
 
 Актуальные архитектурные схемы и use-case диаграммы находятся в `docs/*.puml` и `docs/use-cases/`. SVG-экспорты удалены, потому что были устаревшими; локального PlantUML renderer нет.

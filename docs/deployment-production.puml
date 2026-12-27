@@ -6,6 +6,7 @@ skinparam componentStyle rectangle
 title Deployment target · Supabase Edge Functions
 
 actor "Пользователь Telegram" as user
+actor "Health check caller" as healthClient
 node "Telegram platform" as telegram {
   component "Telegram Bot API" as telegramApi
 }
@@ -13,13 +14,16 @@ cloud "Supabase project\nwhemrtubapyowajograx.supabase.co" as supabase {
   component "Supabase Edge gateway" as gateway
   component "telegram-webhook\nDeno 2" as webhook
   component "set-webhook\npublic registration endpoint · auth none" as setup
+  component "health\npublic HTTP 200 {status: ok}" as health
   component "Shared use cases, presenter\nand API adapters" as app
 }
 cloud "Frankfurter · Open-Meteo\nJokeAPI · Dog CEO" as externalApis
 
 user --> telegramApi : Commands
 telegramApi --> gateway : HTTPS POST /functions/v1/telegram-webhook
+healthClient --> gateway : HTTPS GET /functions/v1/health
 gateway --> webhook : Route update
+gateway --> health : Route health check
 webhook --> app : Verify Telegram secret and process
 app --> telegramApi : sendMessage / sendPhoto
 app --> externalApis : HTTPS API requests

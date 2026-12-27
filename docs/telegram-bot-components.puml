@@ -16,6 +16,7 @@ title C4 · Компоненты Telegram-бота
 
 Person(telegramUser, "Пользователь Telegram", "Отправляет команды боту")
 System_Ext(telegramBotApi, "Telegram Bot API", "Webhook · sendMessage · sendPhoto · setWebhook")
+System_Ext(healthClient, "Health check caller", "Оператор или мониторинг")
 System_Ext(cloudflareTunnel, "Cloudflare Quick Tunnel", "Только development: HTTPS-туннель к Supabase local gateway")
 System_Ext(supabaseProject, "Supabase project", "https://whemrtubapyowajograx.supabase.co")
 System_Ext(frankfurter, "Frankfurter", "Курсы валют")
@@ -29,6 +30,7 @@ Container_Boundary(bot, "Supabase Edge Functions · Deno 2") {
     Component(webhookEntry, "telegram-webhook/index.ts", "Edge Function entrypoint", "Проверяет x-telegram-bot-api-secret-token до разбора update; явной проверки HTTP-метода нет")
     Component(webhookHandler, "telegramWebhookHandler", "Telegram update handler", "Маршрутизирует уже распарсенный update и отправляет ответ")
     Component(setupEntry, "set-webhook/index.ts", "Edge Function · auth none", "Публично регистрирует callback из PUBLIC_URL; возвращает URL и результат Telegram")
+    Component(healthEntry, "health/index.ts", "Edge Function · auth none", "Публично отвечает HTTP 200 и {status: ok}; без конфигурации бота и внешних запросов")
     Component(presenter, "telegramResponsePresenter", "Presenter", "Преобразует outcomes use case в текстовое или фото payload")
   }
 
@@ -59,8 +61,10 @@ Rel(telegramUser, telegramBotApi, "Отправляет команды", "Telegr
 Rel(telegramBotApi, cloudflareTunnel, "Development webhook ingress", "HTTPS", $tags="telegramTraffic")
 Rel(cloudflareTunnel, webhookEntry, "POST /functions/v1/telegram-webhook", "HTTPS", $tags="telegramTraffic")
 Rel(telegramBotApi, webhookEntry, "Hosted POST /functions/v1/telegram-webhook", "HTTPS", $tags="telegramTraffic")
+Rel(healthClient, healthEntry, "GET /functions/v1/health → 200 {status: ok}", "HTTPS")
 Rel(supabaseProject, webhookEntry, "Hosts Edge Function")
 Rel(supabaseProject, setupEntry, "Hosts Edge Function")
+Rel(supabaseProject, healthEntry, "Hosts Edge Function")
 
 Rel(webhookEntry, config, "Reads and checks Telegram webhook secret")
 Rel(webhookEntry, webhookHandler, "Passes parsed update")
