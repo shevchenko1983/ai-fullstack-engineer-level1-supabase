@@ -401,8 +401,14 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# [edge_runtime.secrets]
-# secret_key = "env(SECRET_VALUE)"
+# The dev:* tasks load functions/.env and then functions/.env.local into the CLI env.
+# The CLI also reads functions/.env itself and lets it win over equal names here, so the merged
+# values get a LOCAL_ prefix; src/config.ts prefers them. Add every new variable here.
+# Never set LOCAL_* in production secrets.
+[edge_runtime.secrets]
+LOCAL_TELEGRAM_BOT_TOKEN = "env(TELEGRAM_BOT_TOKEN)"
+LOCAL_TELEGRAM_WEBHOOK_SECRET = "env(TELEGRAM_WEBHOOK_SECRET)"
+LOCAL_PUBLIC_URL = "env(PUBLIC_URL)"
 
 [analytics]
 enabled = false

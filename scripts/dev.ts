@@ -3,6 +3,7 @@ import {
   platformTaskName,
   tunnelProbeIsRunning,
 } from "./dev-platform.ts";
+import { checkEnvFiles, ENV_FILE } from "./env-files.ts";
 
 // One-command local launch. Idempotent: every step is skipped when it is already done.
 //   tunnel:  reused while its process is alive, otherwise started in the background
@@ -12,7 +13,6 @@ import {
 // Orchestrates user-facing tasks from deno.json and picks process commands from the matching platform config.
 // Usage: deno task dev:start [--restart] [--no-webhook]
 
-const ENV_FILE = "supabase/functions/.env";
 const STATE_DIR = "supabase/.temp";
 const TUNNEL_LOG = `${STATE_DIR}/tunnel.log`;
 const TUNNEL_ERROR_LOG = `${STATE_DIR}/tunnel-error.log`;
@@ -161,6 +161,7 @@ async function registerWebhook(): Promise<void> {
 }
 
 try {
+  await checkEnvFiles();
   await Deno.mkdir(STATE_DIR, { recursive: true });
 
   console.log("1/4 Tunnel...");
