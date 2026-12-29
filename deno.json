@@ -2,11 +2,14 @@
   "tasks": {
     "dev:start": {
       "description": "Full Windows/Linux launch, safe to repeat: reuses a running tunnel, restarts the stack only when needed, registers the webhook only for a new tunnel address (flags: --restart, --no-webhook)",
-      "command": "deno run --allow-run=deno --allow-read=supabase/functions/.env,supabase/.temp --allow-write=supabase/functions/.env,supabase/.temp --allow-net=127.0.0.1 scripts/dev.ts"
+      "command": "deno run --allow-run=deno --allow-read=supabase/functions/.env,.env,.env.local,supabase/.env,supabase/.env.local,supabase/.temp --allow-write=supabase/functions/.env,supabase/.temp --allow-net=127.0.0.1 scripts/dev.ts"
     },
     "dev:up": {
-      "description": "Start the minimal local Supabase stack (db, kong, edge runtime, studio, logs); env comes from supabase/functions/.env",
-      "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,supavisor"
+      "description": "Start the minimal local Supabase stack; supabase/functions/.env.local overrides supabase/functions/.env when present",
+      "command": "deno task --env-file=supabase/functions/.env --env-file=supabase/functions/.env.local internal:supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,supavisor",
+      "dependencies": [
+        "internal:env:check"
+      ]
     },
     "dev:stack:down": {
       "description": "Stop only the local stack, keep data volumes (dev:start uses this one to restart the stack without losing the tunnel)",
@@ -14,7 +17,10 @@
     },
     "dev:down": {
       "description": "Stop everything: the local stack (data kept) and the background tunnel",
-      "dependencies": ["dev:stack:down", "dev:tunnel:stop"]
+      "dependencies": [
+        "dev:stack:down",
+        "dev:tunnel:stop"
+      ]
     },
     "dev:reset": {
       "description": "Stop the local stack and delete all data volumes",
@@ -33,12 +39,26 @@
       "command": "curl -s http://127.0.0.1:54321/functions/v1/set-webhook"
     },
     "dev:fn": {
-      "description": "Edit functions with hot reload: serve them from the terminal (replaces the Edge Runtime from dev:up; env from supabase/functions/.env)",
-      "command": "supabase functions serve"
+      "description": "Edit functions with hot reload; supabase/functions/.env.local overrides supabase/functions/.env when present",
+      "command": "deno task --env-file=supabase/functions/.env --env-file=supabase/functions/.env.local internal:supabase functions serve",
+      "dependencies": [
+        "internal:env:check"
+      ]
     },
     "dev:fn:debug": {
-      "description": "Same as dev:fn plus a V8 debugger on port 8083: attach WebStorm/VS Code/Chrome and set breakpoints",
-      "command": "supabase functions serve --inspect-mode run"
+      "description": "Same as dev:fn with a V8 debugger on port 8083; supabase/functions/.env.local overrides supabase/functions/.env",
+      "command": "deno task --env-file=supabase/functions/.env --env-file=supabase/functions/.env.local internal:supabase functions serve --inspect-mode run",
+      "dependencies": [
+        "internal:env:check"
+      ]
+    },
+    "internal:supabase": {
+      "description": "Internal Supabase CLI passthrough for local tasks",
+      "command": "supabase"
+    },
+    "internal:env:check": {
+      "description": "Internal check that local env files are where the tasks expect them",
+      "command": "deno run --allow-read=supabase/functions/.env,.env,.env.local,supabase/.env,supabase/.env.local scripts/check-env.ts"
     }
   }
 }

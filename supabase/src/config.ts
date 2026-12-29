@@ -4,10 +4,15 @@ export type RuntimeConfig = {
   PUBLIC_URL: string | undefined;
 };
 
+// LOCAL_* carries functions/.env merged with functions/.env.local (see
+// [edge_runtime.secrets] in supabase/config.toml) and is not set in production.
+const readVariable = (name: keyof RuntimeConfig): string | undefined =>
+  Deno.env.get(`LOCAL_${name}`) || Deno.env.get(name);
+
 export const config: RuntimeConfig = {
-  TELEGRAM_BOT_TOKEN: Deno.env.get("TELEGRAM_BOT_TOKEN"),
-  TELEGRAM_WEBHOOK_SECRET: Deno.env.get("TELEGRAM_WEBHOOK_SECRET"),
-  PUBLIC_URL: Deno.env.get("PUBLIC_URL"),
+  TELEGRAM_BOT_TOKEN: readVariable("TELEGRAM_BOT_TOKEN"),
+  TELEGRAM_WEBHOOK_SECRET: readVariable("TELEGRAM_WEBHOOK_SECRET"),
+  PUBLIC_URL: readVariable("PUBLIC_URL"),
 };
 
 export const validateConfig = (

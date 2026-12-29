@@ -32,6 +32,26 @@ test("set-webhook rejects invalid configuration during startup", async () => {
   );
 });
 
+test("config prefers LOCAL_ values and falls back to the plain names", async () => {
+  const names = ["TELEGRAM_BOT_TOKEN", "LOCAL_TELEGRAM_BOT_TOKEN"];
+  const original = names.map((name) => Deno.env.get(name));
+  try {
+    Deno.env.set("TELEGRAM_BOT_TOKEN", "base-token");
+    Deno.env.set("LOCAL_TELEGRAM_BOT_TOKEN", "local-token");
+    const local = await import("../supabase/src/config.ts?local-override");
+    assert.equal(local.config.TELEGRAM_BOT_TOKEN, "local-token");
+    Deno.env.delete("LOCAL_TELEGRAM_BOT_TOKEN");
+    const production = await import("../supabase/src/config.ts?production");
+    assert.equal(production.config.TELEGRAM_BOT_TOKEN, "base-token");
+  } finally {
+    names.forEach((name, index) => {
+      const value = original[index];
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    });
+  }
+});
+
 test("validateConfig accepts an HTTPS public base URL", () => {
   assert.equal(validateConfig(validConfig), validConfig);
 });

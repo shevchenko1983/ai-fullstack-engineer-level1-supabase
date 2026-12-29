@@ -4,7 +4,7 @@
 
 ## Среда и конфигурация
 
-Нужны Deno 2, Supabase CLI, Docker и Cloudflare `cloudflared`. Скопируй `supabase/functions/.env.example` в игнорируемый `supabase/functions/.env`; не добавляй секреты в Git и не вставляй их в исходники.
+Нужны Deno 2, Supabase CLI, Docker и Cloudflare `cloudflared`. Скопируй `supabase/functions/.env.example` в игнорируемый `supabase/functions/.env`; не добавляй секреты в Git и не вставляй их в исходники. Для локального запуска с отдельным Telegram-ботом создай игнорируемый `supabase/functions/.env.local` и укажи в нём локальный `TELEGRAM_BOT_TOKEN`. Deno загружает `.env` первым и `.env.local` вторым: совпадающие ключи берутся из `.env.local`, остальные — из `.env`. Если `.env.local` отсутствует, Deno предупредит об этом, но продолжит с `.env`. Supabase CLI сам читает `functions/.env` и ставит его выше остальных источников, поэтому секция `[edge_runtime.secrets]` в `supabase/config.toml` передаёт функциям объединённые значения под именами `LOCAL_*`, а `supabase/src/config.ts` сначала берёт их; новую переменную нужно добавить в оба места. В production `LOCAL_*` не задавай: там используются обычные имена. Не создавай `.env` и `.env.local` в корне проекта и в `supabase/`: CLI читает их при любой команде, и `supabase secrets set` отправит локальные значения в production. `dev:start`, `dev:up` и `dev:fn` в таком случае остановятся с подсказкой, как и при отсутствии `supabase/functions/.env`. По той же причине не запускай `supabase secrets set` в терминале, где экспортированы локальные значения этих переменных. Не добавляй в `.env.local` `PUBLIC_URL`, если хочешь, чтобы `dev:start` обновлял его адресом текущего туннеля. После изменения `.env.local`, если стек уже запущен через `dev:start`, перезапусти его командой `deno task dev:start --restart`: обычный запуск проверяет изменения в `.env`, но не отслеживает изменения override-файла. Production-конфигурация этой локальной настройкой не меняется.
 
 - `TELEGRAM_BOT_TOKEN` — токен бота.
 - `TELEGRAM_WEBHOOK_SECRET` — секрет, который Telegram присылает в `x-telegram-bot-api-secret-token`.
@@ -15,9 +15,9 @@
 ## Локальный запуск
 
 1. Запусти локальный стек: `deno task dev:up`.
-2. В отдельном терминале запусти функции: `deno task dev:fn`. Функции автоматически перезагружаются при изменении исходников. Env-файл для них — `supabase/functions/.env`.
+2. В отдельном терминале запусти функции: `deno task dev:fn`. Функции автоматически перезагружаются при изменении исходников. Задачи загружают `.env` первым и необязательный `.env.local` вторым; при совпадении ключа локальное значение выигрывает.
 3. Открой Cloudflare Quick Tunnel в отдельном терминале: `deno task dev:tunnel`. Туннель направлен на локальный Supabase gateway `127.0.0.1:54321`.
-4. Запиши Cloudflare HTTPS origin без завершающего `/` в `PUBLIC_URL` в `supabase/functions/.env` (без пути функции). Перезапусти `dev:fn`, чтобы функция подхватила значение.
+4. Запиши Cloudflare HTTPS origin без завершающего `/` в `PUBLIC_URL` в `supabase/functions/.env` (без пути функции). Оставь `PUBLIC_URL` в `.env.local` только если намеренно хочешь переопределить адрес туннеля. Перезапусти `dev:fn`, чтобы функция подхватила значение.
 5. Зарегистрируй адрес в Telegram: `deno task dev:webhook`. Локальная `set-webhook` добавляет к `PUBLIC_URL` путь `/functions/v1/telegram-webhook`; повторная регистрация тех же настроек безопасна.
 6. Останови стек и туннель командой `deno task dev:down`.
 
